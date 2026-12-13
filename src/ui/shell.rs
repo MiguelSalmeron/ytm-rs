@@ -597,7 +597,7 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
             ui.multiply_opacity(a);
         }
         let (r, _) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::hover());
-        ui.painter().circle_filled(r.center(), 16.0, theme::RED);
+        ui.painter().circle_filled(r.center(), 16.0, app.accent_color());
         ui.painter().circle_stroke(r.center(), 9.5, egui::Stroke::new(1.6, Color32::WHITE));
         widgets::play_triangle(ui, r.center() + vec2(0.5, 0.0), 4.6, Color32::WHITE);
         if cfg!(target_os = "macos") {

@@ -252,10 +252,16 @@ fn visualizer(app: &App, painter: &egui::Painter, rect: Rect) {
     let bottom = if app.fullscreen { rect.bottom() } else { rect.bottom() - app.bar_height() };
     let (gap, max_h) = (4.0, rect.height() * 0.22);
     let w = (rect.width() - gap * (bars.len() + 1) as f32) / bars.len() as f32;
-    let color = theme::with_alpha(app.accent_color(), 0.35);
+    let accent = app.accent_color();
     for (i, v) in bars.iter().enumerate() {
         let h = (v * max_h).max(2.0);
         let x = rect.left() + gap + i as f32 * (w + gap);
+        let frac = if bars.len() > 1 { i as f32 / (bars.len() - 1) as f32 } else { 0.0 };
+        // Warm sweep across the bars: ember at the low end toward amber at the high end,
+        // anchored on the accent so other themes keep their own hue.
+        let hi = theme::lerp_color(accent, Color32::from_rgb(255, 176, 58), 0.45);
+        let lo = theme::lerp_color(accent, Color32::from_rgb(232, 93, 4), 0.45);
+        let color = theme::with_alpha(theme::lerp_color(hi, lo, frac), 0.35);
         painter.rect_filled(Rect::from_min_max(pos2(x, bottom - h), pos2(x + w, bottom)), w.min(6.0) / 2.0, color);
     }
 }

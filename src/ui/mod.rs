@@ -857,6 +857,9 @@ pub struct App {
     visualizer: bool,
     /// Whether spectrum DSP is currently useful on a visible, playing surface.
     spectrum_running: bool,
+    /// MIMUSIC pulse: video id of the last song it fired for, and when (`now` seconds).
+    pulse_song: Option<String>,
+    pulse_at: f64,
     /// Last visualizer preference seen by the visibility sync, including settings changes.
     spectrum_setting: bool,
     /// Bright album art is darkened behind now playing and the pages, for the text over it.
@@ -1406,7 +1409,7 @@ impl App {
             disable_rtss,
             app_icon,
             tray: None,
-            window_title: "YT Music".to_owned(),
+            window_title: "MIMUSIC".to_owned(),
             song_notifications: get("song_notifications").is_some_and(|v| v == "1"),
             media_controls: get("media_controls").is_none_or(|v| v == "1"),
             notifier: None,
@@ -1464,7 +1467,7 @@ impl App {
             chrome_applied: None,
             // Dev hook: YTM_APPEARANCE=light|dark|system tries a mode without saving it.
             appearance: theme::Appearance::from_key(&dev_var("YTM_APPEARANCE").map(str::to_owned).or_else(|| get("appearance")).unwrap_or_default()),
-            accent_source: AccentSource::from_key(get("custom_accent").as_deref().unwrap_or("#ff931f")),
+            accent_source: AccentSource::from_key(get("custom_accent").as_deref().unwrap_or("#ff8a1e")),
             accent_controls: get("accent_controls").is_some_and(|v| v == "1"),
             anim_bg: get("anim_bg").is_none_or(|v| v == "1"),
             bg_speed: shell::load_factor(get("bg_speed"), shell::BG_SPEED),
@@ -1477,6 +1480,8 @@ impl App {
             reactive_bg: get("reactive_bg").is_none_or(|v| v == "1"),
             visualizer: get("visualizer").is_some_and(|v| v == "1"),
             spectrum_running: false,
+            pulse_song: None,
+            pulse_at: -10.0,
             spectrum_setting: get("visualizer").is_some_and(|v| v == "1"),
             dim_bright: get("dim_bright").is_none_or(|v| v == "1"),
             smooth_scroll: get("smooth_scroll").is_none_or(|v| v == "1"),
@@ -2879,6 +2884,30 @@ impl eframe::App for App {
             self.theme_tour(&ctx, now);
         } else {
             dev_screenshot(&ctx, now);
+        }
+        // MIMUSIC pulse: a ring born at the centre when the song changes, like the
+        // logo's play mark sending its signal out. Purely decorative; Animation Off
+        // (and a hidden window) skip it, and it never touches playback.
+        {
+            let cur = self.current().map(|t| t.id.clone());
+            let changed = cur.is_some() && self.pulse_song != cur && self.playing();
+            if changed {
+                self.pulse_song = cur.clone();
+                self.pulse_at = now;
+            }
+            if !theme::anim_off() && !self.window_hidden && self.pulse_at >= 0.0 && cur.is_some() {
+                let secs = theme::secs(0.6);
+                let t = ((now - self.pulse_at) / secs).clamp(0.0, 1.0) as f32;
+                if t < 1.0 {
+                    let e = theme::ease_out(t);
+                    let r0 = screen.height().min(screen.width()) * 0.18;
+                    let r = r0 * (0.55 + 0.70 * e);
+                    let a = (1.0 - e) * 0.85;
+                    let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("mimusic-pulse")));
+                    painter.circle_stroke(screen.center(), r, egui::Stroke::new(3.0 * (1.0 - 0.4 * e), theme::with_alpha(self.accent_color(), a)));
+                    ctx.request_repaint_after(std::time::Duration::from_millis(16));
+                }
+            }
         }
         // Whether anything took the autoscroll's nudge, and its marker over everything.
         self.autoscroll.after_frame(&ctx);
