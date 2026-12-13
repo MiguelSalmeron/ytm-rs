@@ -249,6 +249,8 @@ mod os {
             let mut hints = PropMap::new();
             // Its icon and name, and a click on it opens the app.
             hints.insert("desktop-entry".into(), Variant(Box::new("ytm-rs".to_owned())));
+            // The visible app name is MIMUSIC; the desktop-entry id above stays ytm-rs so
+            // the notification groups with the installed entry.
             hints.insert("suppress-sound".into(), Variant(Box::new(true)));
             hints.insert("urgency".into(), Variant(Box::new(0u8)));
             hints.insert("category".into(), Variant(Box::new("x-gnome.music".to_owned())));
@@ -256,7 +258,7 @@ mod os {
                 hints.insert("image-path".into(), Variant(Box::new(cover.to_string_lossy().into_owned())));
             }
             let proxy = bus.with_proxy(DEST, PATH, Duration::from_secs(5));
-            let res: Result<(u32,), _> = proxy.method_call(DEST, "Notify", ("ytm-rs", self.last, "ytm-rs", song.title.as_str(), body.as_str(), Vec::<String>::new(), hints, -1i32));
+            let res: Result<(u32,), _> = proxy.method_call(DEST, "Notify", ("MIMUSIC", self.last, "ytm-rs", song.title.as_str(), body.as_str(), Vec::<String>::new(), hints, -1i32));
             match res {
                 Ok((id,)) => {
                     self.last = id;
