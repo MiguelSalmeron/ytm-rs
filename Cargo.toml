@@ -3,8 +3,8 @@ name = "ytm-rs"
 version = "0.4.2"
 edition = "2024"
 license = "GPL-3.0-only"
-repository = "https://github.com/grapedjuice/ytm-rs"
-description = "Native YouTube Music client"
+repository = "https://github.com/MiguelSalmeron/ytm-rs"
+description = "MIMUSIC — Native YouTube Music client (fork of ytm-rs)"
 
 [dependencies]
 anyhow = "1.0.104"

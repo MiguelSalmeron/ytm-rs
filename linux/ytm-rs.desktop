@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=YT Music
+Name=MIMUSIC
 GenericName=Music Player
-Comment=Native YouTube Music client
+Comment=MIMUSIC — Native YouTube Music client (fork of ytm-rs)
 Exec=ytm-rs %u
 Icon=ytm-rs
 Terminal=false

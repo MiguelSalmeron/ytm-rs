@@ -425,9 +425,9 @@ pub fn text_dim() -> Color32 {
 /// Light, dark, or whichever the system uses (Settings › Appearance › Mode).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Appearance {
-    #[default]
     System,
     Light,
+    #[default]
     Dark,
 }
 

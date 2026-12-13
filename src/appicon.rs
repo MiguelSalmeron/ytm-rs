@@ -27,9 +27,11 @@ macro_rules! variant {
 }
 
 pub const CLASSIC: &str = "classic";
+pub const MIMUSIC: &str = "mimusic";
 
 pub static ALL: &[Variant] = &[
     Variant { id: CLASSIC, label: || crate::tr!("settings-app-icon-classic"), ico: include_bytes!("../assets/icon/icon.ico"), badge: include_bytes!("../site/badge/classic.png") },
+    Variant { id: MIMUSIC, label: || "MIMUSIC", ico: include_bytes!("../assets/icon/variants/mimusic.ico"), badge: include_bytes!("../site/badge/mimusic.png") },
     variant!("official", || "YT Music"),
     variant!("smilering", || crate::tr!("settings-app-icon-smile-ring")),
     variant!("gear", || crate::tr!("settings-app-icon-rust-gear")),
@@ -130,6 +132,9 @@ fn ico_entries(ico: &'static [u8]) -> Vec<(u32, &'static [u8])> {
 
 pub fn load(data_dir: &Path) -> &'static str {
     let id = std::fs::read_to_string(data_dir.join("app_icon")).unwrap_or_default();
+    if id.trim().is_empty() {
+        return MIMUSIC;
+    }
     get(id.trim()).id
 }
 
