@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- MIMUSIC "Pulso Mi": play + doble anillo = la señal que nace al darle play.
+       Maestro completo (>=64 px). Derivados por tamano:
+       32 px -> circulo plano #ff8a1e + un anillo grueso + play.
+       16 px -> circulo plano #ff8a1e + play, sin anillos.
+       Los PNG del .ico y el badge 128 se generan desde este archivo. -->
+  <defs>
+    <radialGradient id="mmbg" cx="0.35" cy="0.30" r="0.90">
+      <stop offset="0" stop-color="#ffb03a"/>
+      <stop offset="0.55" stop-color="#ff8a1e"/>
+      <stop offset="1" stop-color="#e85d04"/>
+    </radialGradient>
+  </defs>
+  <circle cx="128" cy="128" r="118" fill="url(#mmbg)"/>
+  <circle cx="128" cy="128" r="94" fill="none" stroke="#fff7ec" stroke-width="10"/>
+  <circle cx="128" cy="128" r="64" fill="none" stroke="#fff7ec" stroke-width="10"/>
+  <path d="M108 92 L168 128 L108 164 Z" fill="#fff7ec"/>
+</svg>
