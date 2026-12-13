@@ -4089,6 +4089,107 @@ fn settings_app_icon(app: &mut App, ui: &mut Ui) {
     });
 }
 
+/// MIMUSIC cloud (Supabase) — separate from YouTube Music cookie sign-in.
+fn settings_mimusic_cloud(app: &mut App, ui: &mut Ui) {
+    let signed = app.mimusic.as_ref().is_some_and(|c| c.signed_in());
+    let desc = if signed {
+        match &app.mimusic_resume {
+            Some(s) => format!(
+                "{} · {} — {} ({})",
+                tr!("settings-mimusic-connected"),
+                s.title,
+                s.artist,
+                s.device_label
+            ),
+            None => tr!("settings-mimusic-connected").to_owned(),
+        }
+    } else {
+        tr!("settings-mimusic-desc").to_owned()
+    };
+    let mut save = false;
+    let mut sign_in = false;
+    let mut sign_out = false;
+    let mut flush = false;
+    setting_row(ui, "MIMUSIC Sync", Some(&desc), |ui| {
+        if signed {
+            sign_out = pill(ui, tr!("settings-disconnect"), None, false).clicked();
+            flush = pill(ui, tr!("settings-mimusic-flush"), None, false).clicked();
+        }
+    });
+    if filter_hit("MIMUSIC Sync") {
+        if app.mimusic_url.is_empty()
+            && let Some(c) = &app.mimusic {
+                app.mimusic_url = c.config.supabase_url.clone();
+                app.mimusic_anon = c.config.anon_key.clone();
+                app.mimusic_google_client = c.config.google_client_id.clone();
+            }
+        let _ = super::text_field(ui, tr!("settings-mimusic-url"), &mut app.mimusic_url, false, "https://xxxx.supabase.co");
+        ui.add_space(8.0);
+        let _ = super::text_field(ui, tr!("settings-mimusic-anon"), &mut app.mimusic_anon, false, tr!("settings-mimusic-anon-hint"));
+        ui.add_space(8.0);
+        let _ = super::text_field(ui, tr!("settings-mimusic-google-client"), &mut app.mimusic_google_client, false, tr!("settings-mimusic-google-client-hint"));
+        ui.add_space(8.0);
+        save = pill(ui, tr!("settings-mimusic-save"), None, false).clicked();
+        if !signed {
+            ui.add_space(8.0);
+            let _ = super::text_field(ui, tr!("settings-mimusic-id-token"), &mut app.mimusic_id_token, false, tr!("settings-mimusic-id-token-hint"));
+            ui.add_space(8.0);
+            let ready = !app.mimusic_id_token.trim().is_empty() && app.mimusic.is_some();
+            sign_in = pill(ui, tr!("settings-connect"), None, ready).clicked() && ready;
+        }
+        if let Some(msg) = &app.mimusic_msg {
+            ui.add_space(6.0);
+            ui.label(widgets::ui_text(msg, theme::regular(12.0), theme::text_dim()));
+        }
+    }
+    if save {
+        let dir = app.backend.data_dir().to_path_buf();
+        match crate::mimusic_cloud::Cloud::save_config(&dir, &app.mimusic_url, &app.mimusic_anon, &app.mimusic_google_client) {
+            Ok(()) => {
+                app.mimusic = crate::mimusic_cloud::Cloud::load(&dir);
+                app.mimusic_msg = Some(tr!("settings-mimusic-saved").to_owned());
+            }
+            Err(e) => app.mimusic_msg = Some(format!("{e:#}")),
+        }
+    }
+    if sign_out {
+        if let Some(c) = &app.mimusic {
+            c.sign_out_local();
+        }
+        app.mimusic_resume = None;
+        app.mimusic_msg = Some(tr!("settings-mimusic-signed-out").to_owned());
+    }
+    if sign_in
+        && let Some(cloud) = app.mimusic.clone() {
+            if app.mimusic_busy.swap(true, Ordering::Relaxed) {
+                return;
+            }
+            let token = app.mimusic_id_token.trim().to_owned();
+            let busy = app.mimusic_busy.clone();
+            let slot = app.mimusic_resume_slot.clone();
+            let backend = app.backend.clone();
+            app.backend.spawn(async move {
+                match cloud.complete_google_id_token(&token).await {
+                    Ok(()) => {
+                        let _ = cloud.flush().await;
+                        if let Ok(Some(s)) = cloud.pull_last_session().await
+                            && let Ok(mut g) = slot.lock() {
+                                *g = Some(s);
+                            }
+                    }
+                    Err(e) => log::warn!("mimusic sign-in: {e:#}"),
+                }
+                busy.store(false, Ordering::Relaxed);
+                backend.wake();
+            });
+            app.mimusic_id_token.clear();
+            app.mimusic_msg = Some(tr!("settings-mimusic-signing-in").to_owned());
+    }
+    if flush {
+        app.mimusic_sync_now();
+    }
+}
+
 /// Settings › Connections, above Discord's sections (`presence::settings`).
 fn settings_connections(app: &mut App, ui: &mut Ui) {
     let mut remote_enabled = app.remote_enabled;
@@ -4096,6 +4197,8 @@ fn settings_connections(app: &mut App, ui: &mut Ui) {
         setting_row(ui, tr!("settings-stream-deck"), Some(tr!("settings-stream-deck-desc")), |ui| {
             toggle(ui, &mut remote_enabled, tr!("settings-stream-deck"));
         });
+        divider(ui);
+        settings_mimusic_cloud(app, ui);
         divider(ui);
         let busy = app.lastfm_busy.load(Ordering::Relaxed);
         let available = crate::lastfm::available();
@@ -4122,6 +4225,7 @@ fn settings_connections(app: &mut App, ui: &mut Ui) {
             app.lastfm_sign_out();
         }
         divider(ui);
+        // ListenBrainz continues below
         let busy = app.listenbrainz_busy.load(Ordering::Relaxed);
         let desc = match (&app.listenbrainz_user, crate::listenbrainz::server_host()) {
             (Some(name), Some(server)) => tr!("settings-listenbrainz-connected-server", name = name.as_str(), server = server),

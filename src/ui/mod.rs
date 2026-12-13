@@ -503,6 +503,22 @@ pub struct App {
     /// Local WebSocket for a Stream Deck plugin. Off until Connections enables it.
     remote: crate::remote::Remote,
     remote_enabled: bool,
+    /// MIMUSIC cloud (Supabase) — Resume / listen_events. Separate from YouTube cookie.
+    mimusic: Option<std::sync::Arc<crate::mimusic_cloud::Cloud>>,
+    mimusic_url: String,
+    mimusic_anon: String,
+    mimusic_google_client: String,
+    mimusic_id_token: String,
+    mimusic_busy: Arc<AtomicBool>,
+    mimusic_msg: Option<String>,
+    /// Remote last_session for the Resume banner (other device).
+    mimusic_resume: Option<crate::mimusic_cloud::LastSession>,
+    /// Filled by background pull; drained on the UI thread.
+    mimusic_resume_slot: Arc<std::sync::Mutex<Option<crate::mimusic_cloud::LastSession>>>,
+    /// Generation last pushed to MIMUSIC session.
+    mimusic_session_gen: u64,
+    /// App time (s) of last MIMUSIC session network push.
+    mimusic_session_pushed_at: f64,
     /// The Last.fm account scrobbles go to; a sign-in in progress and its outcome.
     lastfm_user: Option<String>,
     lastfm_busy: Arc<AtomicBool>,
@@ -1216,6 +1232,17 @@ impl App {
         };
         let hotkeys = hotkeys::State::new(backend.data_dir());
         let mut app = Self {
+            mimusic: crate::mimusic_cloud::Cloud::load(backend.data_dir()),
+            mimusic_url: String::new(),
+            mimusic_anon: String::new(),
+            mimusic_google_client: String::new(),
+            mimusic_id_token: String::new(),
+            mimusic_busy: Default::default(),
+            mimusic_msg: None,
+            mimusic_resume: None,
+            mimusic_resume_slot: Default::default(),
+            mimusic_session_gen: 0,
+            mimusic_session_pushed_at: 0.0,
             backend,
             audio,
             ch,
@@ -1715,6 +1742,8 @@ impl App {
             m.set_enabled(app.media_controls);
             m.sync_modes(app.queue.shuffled(), app.queue.repeat);
         }
+        // MIMUSIC: drain outbox + pull remote last_session when already signed in.
+        app.mimusic_sync_now();
         app
     }
 

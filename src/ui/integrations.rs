@@ -238,8 +238,11 @@ impl App {
                 Err(e) => self.toast(crate::tr!("backend-error", operation = "ListenBrainz", error = e.to_string())),
             }
         }
+        self.mimusic_take_resume();
+        self.mimusic_push_session();
+        let mimusic_on = self.mimusic.as_ref().is_some_and(|c| c.signed_in());
         let (lastfm, listenbrainz) = (self.lastfm_user.is_some(), self.listenbrainz_user.is_some());
-        if !lastfm && !listenbrainz {
+        if !lastfm && !listenbrainz && !mimusic_on {
             return;
         }
         // A song's music video picked on its switch is still that song.
@@ -255,7 +258,8 @@ impl App {
             // When it started, in real time.
             timestamp: now - (pos.as_secs_f64() / self.audio.status.speed() as f64) as i64,
         };
-        if play.artist.is_empty() {
+        // Last.fm needs a primary artist; MIMUSIC-only can still record with artist_line.
+        if play.artist.is_empty() && (lastfm || listenbrainz) {
             return;
         }
         let listen = crate::listenbrainz::Listen {
@@ -281,6 +285,10 @@ impl App {
             return;
         }
         if due && self.scrobble.is_some_and(|(_, done)| !done) {
+            let played = pos.as_millis().min(dur.as_millis()) as i32;
+            let video_id = t.id.clone();
+            let title = t.title.clone();
+            let artist = t.artist_line();
             self.scrobble = Some((self.generation, true));
             if lastfm {
                 self.backend.spawn(crate::lastfm::scrobble(&http, play));
@@ -288,7 +296,89 @@ impl App {
             if listenbrainz {
                 self.backend.spawn(crate::listenbrainz::listen(&http, listen));
             }
+            if mimusic_on {
+                self.mimusic_record_listen(video_id, title, artist, played);
+            }
         }
+    }
+
+    fn mimusic_take_resume(&mut self) {
+        if let Ok(mut slot) = self.mimusic_resume_slot.lock()
+            && let Some(s) = slot.take() {
+                self.mimusic_resume = Some(s);
+            }
+    }
+
+    /// Background: flush outbox + pull last_session into `mimusic_resume_slot`.
+    pub(super) fn mimusic_sync_now(&mut self) {
+        let Some(cloud) = self.mimusic.clone().filter(|c| c.signed_in()) else { return };
+        let slot = self.mimusic_resume_slot.clone();
+        let backend = self.backend.clone();
+        self.backend.spawn(async move {
+            let _ = cloud.flush().await;
+            match cloud.pull_last_session().await {
+                Ok(Some(s)) => {
+                    if let Ok(mut g) = slot.lock() {
+                        *g = Some(s);
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => log::warn!("mimusic pull last_session: {e:#}"),
+            }
+            backend.wake();
+        });
+    }
+
+    /// Fase 1: push last_session on track change and about every 20s while playing.
+    fn mimusic_push_session(&mut self) {
+        let Some(cloud) = self.mimusic.clone().filter(|c| c.signed_in()) else { return };
+        let Some(t) = self.heard_song().filter(|_| self.playing()) else { return };
+        let now = crate::unix_secs() as f64;
+        let new_track = self.mimusic_session_gen != self.generation;
+        let due = new_track || now - self.mimusic_session_pushed_at >= 20.0;
+        if !due {
+            return;
+        }
+        let pos = self.audio.status.position().as_millis() as i32;
+        let dur = self.audio.status.duration_ms.load(Ordering::Relaxed) as i32;
+        let session = crate::mimusic_cloud::PendingSession {
+            video_id: t.id.clone(),
+            title: t.title.clone(),
+            artist: t.artist_line(),
+            position_ms: pos.max(0),
+            duration_ms: (dur > 0).then_some(dur),
+            context_type: None,
+            context_id: None,
+            device_label: "desktop".into(),
+            client_updated_at_ms: crate::mimusic_cloud::client_now_ms(),
+        };
+        self.mimusic_session_gen = self.generation;
+        self.mimusic_session_pushed_at = now;
+        self.backend.spawn(async move {
+            let _ = cloud.push_session(session).await;
+        });
+    }
+
+    fn mimusic_record_listen(&mut self, video_id: String, title: String, artist: String, played_ms: i32) {
+        let Some(cloud) = self.mimusic.clone().filter(|c| c.signed_in()) else { return };
+        let played_ms = played_ms.max(0);
+        if played_ms < 30_000 {
+            return;
+        }
+        let draft = crate::mimusic_cloud::ListenEventDraft {
+            id: uuid::Uuid::new_v4().to_string(),
+            video_id,
+            title,
+            artist,
+            played_ms,
+            listened_at_ms: crate::mimusic_cloud::client_now_ms(),
+            context_type: None,
+            context_id: None,
+            device_label: "desktop".into(),
+        };
+        self.backend.spawn(async move {
+            let _ = cloud.enqueue_or_send_event(draft).await;
+        });
     }
 
     pub(super) fn lastfm_sign_in(&mut self) {

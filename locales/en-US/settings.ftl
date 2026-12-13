@@ -381,6 +381,21 @@ settings-lastfm-allow = Allow ytm-rs on the Last.fm page that opened in your bro
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.
 settings-lastfm-not-allowed = Last.fm wasn't allowed in time
 settings-lastfm-desc = Scrobble what you play to your Last.fm profile.
+settings-mimusic-desc = Sync your last song and listening stats across phone and desktop (Supabase). Separate from YouTube Music sign-in.
+settings-mimusic-connected = MIMUSIC Sync is signed in. Resume and listen events go to your account.
+settings-mimusic-url = Supabase URL
+settings-mimusic-anon = Anon key
+settings-mimusic-anon-hint = Project Settings → API → anon public
+settings-mimusic-google-client = Google Web client ID
+settings-mimusic-google-client-hint = OAuth 2.0 Web client ID (audience for the ID token)
+settings-mimusic-save = Save MIMUSIC config
+settings-mimusic-saved = MIMUSIC config saved
+settings-mimusic-id-token = Google ID token
+settings-mimusic-id-token-hint = Paste an ID token from Google Sign-In (beta). Cookie login for YouTube stays local.
+settings-mimusic-signing-in = Signing in to MIMUSIC…
+settings-mimusic-signed-out = Signed out of MIMUSIC Sync
+settings-mimusic-flush = Sync now
+
 # When this copy of ytm-rs was built without a Last.fm API key, as builds from source are.
 settings-lastfm-unavailable = Last.fm isn't available in this build of ytm-rs.
 # A notice when Last.fm no longer accepts the saved sign-in, for example after an update.

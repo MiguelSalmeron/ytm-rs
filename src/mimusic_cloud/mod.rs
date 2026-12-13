@@ -1,0 +1,325 @@
+//! MIMUSIC cloud sync (Fase 1): Supabase Auth + last_session + listen_events.
+//!
+//! YouTube cookies never leave the device. This module only talks to Supabase
+//! with Google ID tokens / access tokens.
+
+mod auth;
+mod client;
+mod outbox;
+
+pub use auth::{AuthTokens, Config, sign_in_with_id_token, sign_out};
+pub use client::{LastSession, ListenEventDraft, fetch_last_session, insert_listen_event, upsert_last_session};
+pub use outbox::{Outbox, PendingSession};
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use serde::{Deserialize, Serialize};
+
+const VAULT: &str = "mimusic supabase";
+const CONFIG_FILE: &str = "mimusic_cloud.json";
+
+/// Runtime handle shared with the UI / playback.
+pub struct Cloud {
+    pub config: Config,
+    data_dir: PathBuf,
+    tokens: Mutex<Option<AuthTokens>>,
+    outbox: Mutex<Outbox>,
+    http: reqwest::Client,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct SavedConfig {
+    /// Supabase project URL, e.g. https://xxxx.supabase.co
+    supabase_url: String,
+    /// Anon (public) key
+    anon_key: String,
+    /// Google OAuth **Web** client ID (for id_token audience)
+    google_client_id: String,
+}
+
+impl Cloud {
+    pub fn load(data_dir: &Path) -> Option<Arc<Self>> {
+        let cfg_path = data_dir.join(CONFIG_FILE);
+        let raw = std::fs::read_to_string(&cfg_path).ok()?;
+        let saved: SavedConfig = serde_json::from_str(&raw).ok()?;
+        if saved.supabase_url.is_empty() || saved.anon_key.is_empty() {
+            return None;
+        }
+        let config = Config {
+            supabase_url: saved.supabase_url.trim_end_matches('/').to_owned(),
+            anon_key: saved.anon_key,
+            google_client_id: saved.google_client_id,
+        };
+        let tokens = auth::load_tokens(data_dir);
+        let outbox = Outbox::load(data_dir);
+        Some(Arc::new(Self {
+            config,
+            data_dir: data_dir.to_path_buf(),
+            tokens: Mutex::new(tokens),
+            outbox: Mutex::new(outbox),
+            http: crate::proxy::apply(reqwest::Client::builder())
+                .user_agent(concat!("ytm-rs/", env!("CARGO_PKG_VERSION")))
+                .build()
+                .unwrap_or_else(|_| reqwest::Client::new()),
+        }))
+    }
+
+    /// Write config from Settings (or first-run). Does not sign in.
+    pub fn save_config(data_dir: &Path, url: &str, anon_key: &str, google_client_id: &str) -> anyhow::Result<()> {
+        let saved = SavedConfig {
+            supabase_url: url.trim().trim_end_matches('/').to_owned(),
+            anon_key: anon_key.trim().to_owned(),
+            google_client_id: google_client_id.trim().to_owned(),
+        };
+        let path = data_dir.join(CONFIG_FILE);
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, serde_json::to_vec_pretty(&saved)?)?;
+        std::fs::rename(&tmp, &path)?;
+        Ok(())
+    }
+
+    pub fn signed_in(&self) -> bool {
+        self.tokens.lock().ok().is_some_and(|t| t.is_some())
+    }
+
+    pub fn access_token(&self) -> Option<String> {
+        self.tokens.lock().ok()?.as_ref().map(|t| t.access_token.clone())
+    }
+
+    pub async fn complete_google_id_token(&self, id_token: &str) -> anyhow::Result<()> {
+        let tokens = sign_in_with_id_token(&self.http, &self.config, id_token).await?;
+        auth::store_tokens(&self.data_dir, &tokens)?;
+        *self.tokens.lock().unwrap_or_else(|e| e.into_inner()) = Some(tokens);
+        Ok(())
+    }
+
+    pub fn sign_out_local(&self) {
+        sign_out(&self.data_dir);
+        *self.tokens.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+
+    /// Push now-playing (or enqueue if offline). `client_updated_at` is Unix millis UTC.
+    pub async fn push_session(&self, session: PendingSession) -> anyhow::Result<bool> {
+        let Some(access) = self.access_token() else {
+            self.outbox.lock().unwrap_or_else(|e| e.into_inner()).set_session(session.clone());
+            self.persist_outbox();
+            return Ok(false);
+        };
+        match upsert_last_session(&self.http, &self.config, &access, &session).await {
+            Ok(accepted) => {
+                if !accepted {
+                    // Server has newer; drop pending
+                    let mut ob = self.outbox.lock().unwrap_or_else(|e| e.into_inner());
+                    if ob.session.as_ref().is_some_and(|s| s.client_updated_at_ms <= session.client_updated_at_ms) {
+                        ob.session = None;
+                        drop(ob);
+                        self.persist_outbox();
+                    }
+                }
+                Ok(accepted)
+            }
+            Err(e) => {
+                log::warn!("mimusic session push failed, queued: {e:#}");
+                self.outbox.lock().unwrap_or_else(|e| e.into_inner()).set_session(session);
+                self.persist_outbox();
+                Err(e)
+            }
+        }
+    }
+
+    pub async fn enqueue_or_send_event(&self, draft: ListenEventDraft) -> anyhow::Result<()> {
+        let Some(access) = self.access_token() else {
+            self.outbox.lock().unwrap_or_else(|e| e.into_inner()).push_event(draft);
+            self.persist_outbox();
+            return Ok(());
+        };
+        match insert_listen_event(&self.http, &self.config, &access, &draft).await {
+            Ok(()) => Ok(()),
+            Err(e) => {
+                log::warn!("mimusic event push failed, queued: {e:#}");
+                self.outbox.lock().unwrap_or_else(|e| e.into_inner()).push_event(draft);
+                self.persist_outbox();
+                Err(e)
+            }
+        }
+    }
+
+    /// Drain outbox after reconnect / startup.
+    pub async fn flush(&self) -> anyhow::Result<()> {
+        let Some(access) = self.access_token() else {
+            return Ok(());
+        };
+        let access = self.ensure_fresh_token(access).await?;
+
+        let (session, events) = {
+            let ob = self.outbox.lock().unwrap_or_else(|e| e.into_inner());
+            (ob.session.clone(), ob.events.clone())
+        };
+
+        if let Some(s) = session {
+            match upsert_last_session(&self.http, &self.config, &access, &s).await {
+                Ok(_) => {
+                    self.outbox.lock().unwrap_or_else(|e| e.into_inner()).session = None;
+                }
+                Err(e) => {
+                    log::warn!("mimusic flush session: {e:#}");
+                    if e.to_string().contains("401") {
+                        let _ = self.refresh_now().await;
+                    }
+                }
+            }
+        }
+
+        let mut kept = Vec::new();
+        let access = self.access_token().unwrap_or(access);
+        for ev in events {
+            match insert_listen_event(&self.http, &self.config, &access, &ev).await {
+                Ok(()) => {}
+                Err(e) => {
+                    log::warn!("mimusic flush event {}: {e:#}", ev.id);
+                    kept.push(ev);
+                }
+            }
+        }
+        {
+            let mut ob = self.outbox.lock().unwrap_or_else(|e| e.into_inner());
+            ob.events = kept;
+        }
+        self.persist_outbox();
+
+        // Best-effort retention (client backup)
+        let _ = client::delete_old_events(&self.http, &self.config, &access).await;
+        Ok(())
+    }
+
+    /// Fetch remote last_session (for Resume across devices).
+    pub async fn pull_last_session(&self) -> anyhow::Result<Option<LastSession>> {
+        let Some(access) = self.access_token() else {
+            return Ok(None);
+        };
+        let access = self.ensure_fresh_token(access).await?;
+        match fetch_last_session(&self.http, &self.config, &access).await {
+            Ok(s) => Ok(s),
+            Err(e) if e.to_string().contains("401") => {
+                self.refresh_now().await?;
+                let access = self.access_token().ok_or_else(|| anyhow::anyhow!("not signed in"))?;
+                fetch_last_session(&self.http, &self.config, &access).await
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    async fn ensure_fresh_token(&self, access: String) -> anyhow::Result<String> {
+        let expires_at = {
+            let guard = self.tokens.lock().unwrap_or_else(|e| e.into_inner());
+            guard.as_ref().and_then(|t| t.expires_at)
+        };
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        // Refresh a minute early when we know expiry.
+        if expires_at.is_some_and(|exp| exp > now + 60) {
+            return Ok(access);
+        }
+        if expires_at.is_none() {
+            return Ok(access);
+        }
+        match self.refresh_now().await {
+            Ok(()) => Ok(self.access_token().unwrap_or(access)),
+            Err(e) => {
+                log::warn!("mimusic token refresh: {e:#}");
+                Ok(access)
+            }
+        }
+    }
+
+    pub async fn refresh_now(&self) -> anyhow::Result<()> {
+        let refresh = {
+            let guard = self.tokens.lock().unwrap_or_else(|e| e.into_inner());
+            guard.as_ref().map(|t| t.refresh_token.clone()).filter(|s| !s.is_empty())
+        };
+        let Some(refresh) = refresh else {
+            anyhow::bail!("no refresh token");
+        };
+        let tokens = auth::refresh_token(&self.http, &self.config, &refresh).await?;
+        auth::store_tokens(&self.data_dir, &tokens)?;
+        *self.tokens.lock().unwrap_or_else(|e| e.into_inner()) = Some(tokens);
+        Ok(())
+    }
+
+    fn persist_outbox(&self) {
+        if let Ok(ob) = self.outbox.lock()
+            && let Err(e) = ob.save(&self.data_dir) {
+                log::warn!("mimusic outbox save: {e:#}");
+            }
+    }
+}
+
+/// Unix time in milliseconds (UTC wall clock of this device).
+pub fn client_now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+pub fn ms_to_rfc3339(ms: i64) -> String {
+    use std::time::{Duration, UNIX_EPOCH};
+    let secs = ms.div_euclid(1000);
+    let nanos = (ms.rem_euclid(1000) * 1_000_000) as u32;
+    let t = UNIX_EPOCH + Duration::new(secs as u64, nanos);
+    // Format as RFC3339 via httpdate-like manual — use chrono-free formatting:
+    httpdate_utc(t)
+}
+
+fn httpdate_utc(t: std::time::SystemTime) -> String {
+    // Prefer time crate if present; else rough format via serde hack.
+    // ytm-rs has no chrono; format with `humantime` style via offset.
+    match t.duration_since(std::time::UNIX_EPOCH) {
+        Ok(d) => {
+            let secs = d.as_secs() as i64;
+            let millis = d.subsec_millis();
+            format_rfc3339(secs, millis)
+        }
+        Err(_) => "1970-01-01T00:00:00.000Z".into(),
+    }
+}
+
+fn format_rfc3339(secs: i64, millis: u32) -> String {
+    // Civil date from Unix seconds (UTC), no leap-second fuss.
+    let days = secs.div_euclid(86400);
+    let tod = secs.rem_euclid(86400) as u32;
+    let (y, m, d) = civil_from_days(days);
+    let hh = tod / 3600;
+    let mm = (tod % 3600) / 60;
+    let ss = tod % 60;
+    format!("{y:04}-{m:02}-{d:02}T{hh:02}:{mm:02}:{ss:02}.{millis:03}Z")
+}
+
+/// Algorithm from Howard Hinnant's date algorithms (UTC).
+fn civil_from_days(z: i64) -> (i32, u32, u32) {
+    let z = z + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = (z - era * 146097) as u32;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = (yoe as i64) + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    (y as i32, m, d)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rfc3339_epoch() {
+        assert_eq!(format_rfc3339(0, 0), "1970-01-01T00:00:00.000Z");
+        assert_eq!(ms_to_rfc3339(0), "1970-01-01T00:00:00.000Z");
+    }
+}
