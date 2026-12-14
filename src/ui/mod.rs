@@ -515,6 +515,14 @@ pub struct App {
     mimusic_resume: Option<crate::mimusic_cloud::LastSession>,
     /// Filled by background pull; drained on the UI thread.
     mimusic_resume_slot: Arc<std::sync::Mutex<Option<crate::mimusic_cloud::LastSession>>>,
+    /// Toast currently offers MIMUSIC resume (Play / Dismiss).
+    mimusic_resume_active: bool,
+    /// `client_updated_at` the user dismissed; don't re-offer that stamp.
+    mimusic_dismissed_at: Option<String>,
+    /// Last `client_updated_at_ms` this desktop pushed (to ignore our own / older sessions).
+    mimusic_last_pushed_at_ms: i64,
+    /// App time (s) of last MIMUSIC pull while idle.
+    mimusic_sync_at: Option<f64>,
     /// Generation last pushed to MIMUSIC session.
     mimusic_session_gen: u64,
     /// App time (s) of last MIMUSIC session network push.
@@ -1241,6 +1249,10 @@ impl App {
             mimusic_msg: None,
             mimusic_resume: None,
             mimusic_resume_slot: Default::default(),
+            mimusic_resume_active: false,
+            mimusic_dismissed_at: None,
+            mimusic_last_pushed_at_ms: 0,
+            mimusic_sync_at: None,
             mimusic_session_gen: 0,
             mimusic_session_pushed_at: 0.0,
             backend,
@@ -2152,7 +2164,11 @@ impl App {
     /// folder, if it has one.
     fn toast_hold(&self) -> f32 {
         let secs = self.look().app.toast_look.secs.max(1.5);
-        if self.undo.is_some() || self.shown_folder().is_some() { secs.max(7.0) } else { secs }
+        if self.undo.is_some() || self.shown_folder().is_some() || self.mimusic_resume_active {
+            secs.max(7.0)
+        } else {
+            secs
+        }
     }
 
     /// Settings › Storage's Clear cache, once asked. An update that's downloading or
@@ -2467,6 +2483,7 @@ impl eframe::App for App {
         self.sync_song_notification(ctx);
         self.sync_scrobbles();
         self.sync_server_queue(refocused, now);
+        self.mimusic_poll_sync(refocused, now);
         self.tick_updates(ctx, now);
         let np = widgets::NowPlaying {
             song: self.playing_song(),
@@ -2488,12 +2505,15 @@ impl eframe::App for App {
             }
         }
         if self.toast.is_none() {
+            if self.mimusic_resume_active {
+                self.mimusic_dismiss_resume();
+            }
             self.settle();
             if let Some(msg) = self.toast_after_unlike.take() {
                 self.toast = Some((msg, now));
                 ctx.request_repaint();
             }
-        } else if self.undo.is_some() {
+        } else if self.undo.is_some() || self.mimusic_resume_active {
             // Its time runs out even with the window hidden, when nothing else draws.
             ctx.request_repaint_after(Duration::from_secs(1));
         }

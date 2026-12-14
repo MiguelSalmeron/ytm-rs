@@ -4157,6 +4157,8 @@ fn settings_mimusic_cloud(app: &mut App, ui: &mut Ui) {
             c.sign_out_local();
         }
         app.mimusic_resume = None;
+        app.mimusic_resume_active = false;
+        app.mimusic_dismissed_at = None;
         app.mimusic_msg = Some(tr!("settings-mimusic-signed-out").to_owned());
     }
     if sign_in

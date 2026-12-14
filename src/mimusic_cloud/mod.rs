@@ -265,6 +265,40 @@ pub fn client_now_ms() -> i64 {
         .unwrap_or(0)
 }
 
+/// Parse an RFC3339 UTC timestamp (`…Z` or with offset) into Unix millis. Best-effort.
+pub fn parse_rfc3339_ms(s: &str) -> Option<i64> {
+    let s = s.trim();
+    // Fast path for our own formatter: YYYY-MM-DDTHH:MM:SS.mmmZ
+    let (date, rest) = s.split_once('T')?;
+    let mut parts = date.split('-');
+    let y: i32 = parts.next()?.parse().ok()?;
+    let m: u32 = parts.next()?.parse().ok()?;
+    let d: u32 = parts.next()?.parse().ok()?;
+    let time = rest.trim_end_matches('Z');
+    let (hms, frac) = time.split_once('.').map_or((time, "0"), |(a, b)| (a, b));
+    let mut tp = hms.split(':');
+    let hh: u32 = tp.next()?.parse().ok()?;
+    let mm: u32 = tp.next()?.parse().ok()?;
+    let ss: u32 = tp.next()?.parse().ok()?;
+    let millis: u32 = frac.chars().take(3).collect::<String>().parse().unwrap_or(0);
+    let days = days_from_civil(y, m, d)?;
+    let secs = days * 86400 + i64::from(hh) * 3600 + i64::from(mm) * 60 + i64::from(ss);
+    Some(secs * 1000 + i64::from(millis))
+}
+
+fn days_from_civil(y: i32, m: u32, d: u32) -> Option<i64> {
+    if !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = (y - era * 400) as u32;
+    let mp = if m > 2 { m - 3 } else { m + 9 };
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(i64::from(era) * 146097 + i64::from(doe) - 719468)
+}
+
 pub fn ms_to_rfc3339(ms: i64) -> String {
     use std::time::{Duration, UNIX_EPOCH};
     let secs = ms.div_euclid(1000);
@@ -321,5 +355,7 @@ mod tests {
     fn rfc3339_epoch() {
         assert_eq!(format_rfc3339(0, 0), "1970-01-01T00:00:00.000Z");
         assert_eq!(ms_to_rfc3339(0), "1970-01-01T00:00:00.000Z");
+        assert_eq!(parse_rfc3339_ms("1970-01-01T00:00:00.000Z"), Some(0));
+        assert_eq!(parse_rfc3339_ms(&ms_to_rfc3339(1_700_000_000_000)), Some(1_700_000_000_000));
     }
 }

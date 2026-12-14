@@ -395,6 +395,9 @@ settings-mimusic-id-token-hint = Paste an ID token from Google Sign-In (beta). C
 settings-mimusic-signing-in = Signing in to MIMUSIC…
 settings-mimusic-signed-out = Signed out of MIMUSIC Sync
 settings-mimusic-flush = Sync now
+mimusic-resume-prompt = Continue { $title } — { $artist } from { $time } (from your phone)?
+mimusic-resume-play = Play
+mimusic-resume-dismiss = Dismiss
 
 # When this copy of ytm-rs was built without a Last.fm API key, as builds from source are.
 settings-lastfm-unavailable = Last.fm isn't available in this build of ytm-rs.
