@@ -4093,12 +4093,12 @@ fn settings_app_icon(app: &mut App, ui: &mut Ui) {
 fn settings_mimusic_cloud(app: &mut App, ui: &mut Ui) {
     let signed = app.mimusic.as_ref().is_some_and(|c| c.signed_in());
     let desc = if signed {
-        match &app.mimusic_resume {
+        match &app.mimusic_presence_card {
             Some(s) => format!(
                 "{} · {} — {} ({})",
                 tr!("settings-mimusic-connected"),
-                s.title,
-                s.artist,
+                s.title.as_deref().unwrap_or("—"),
+                s.artist.as_deref().unwrap_or("—"),
                 s.device_label
             ),
             None => tr!("settings-mimusic-connected").to_owned(),
@@ -4154,11 +4154,13 @@ fn settings_mimusic_cloud(app: &mut App, ui: &mut Ui) {
     }
     if sign_out {
         if let Some(c) = &app.mimusic {
+            c.stop_realtime();
             c.sign_out_local();
         }
-        app.mimusic_resume = None;
-        app.mimusic_resume_active = false;
-        app.mimusic_dismissed_at = None;
+        app.mimusic_realtime_started = false;
+        app.mimusic_presence_card = None;
+        app.mimusic_presence_active = false;
+        app.mimusic_presence_dismissed.clear();
         app.mimusic_msg = Some(tr!("settings-mimusic-signed-out").to_owned());
     }
     if sign_in
@@ -4168,16 +4170,12 @@ fn settings_mimusic_cloud(app: &mut App, ui: &mut Ui) {
             }
             let token = app.mimusic_id_token.trim().to_owned();
             let busy = app.mimusic_busy.clone();
-            let slot = app.mimusic_resume_slot.clone();
             let backend = app.backend.clone();
             app.backend.spawn(async move {
                 match cloud.complete_google_id_token(&token).await {
                     Ok(()) => {
                         let _ = cloud.flush().await;
-                        if let Ok(Some(s)) = cloud.pull_last_session().await
-                            && let Ok(mut g) = slot.lock() {
-                                *g = Some(s);
-                            }
+                        let _ = cloud.pull_presence().await;
                     }
                     Err(e) => log::warn!("mimusic sign-in: {e:#}"),
                 }
@@ -4186,9 +4184,17 @@ fn settings_mimusic_cloud(app: &mut App, ui: &mut Ui) {
             });
             app.mimusic_id_token.clear();
             app.mimusic_msg = Some(tr!("settings-mimusic-signing-in").to_owned());
+            app.mimusic_realtime_started = false;
+            app.mimusic_ensure_realtime();
     }
     if flush {
-        app.mimusic_sync_now();
+        let Some(cloud) = app.mimusic.clone().filter(|c| c.signed_in()) else { return };
+        let backend = app.backend.clone();
+        app.backend.spawn(async move {
+            let _ = cloud.flush().await;
+            let _ = cloud.pull_presence().await;
+            backend.wake();
+        });
     }
 }
 

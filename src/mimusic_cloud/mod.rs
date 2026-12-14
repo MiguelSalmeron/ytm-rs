@@ -1,4 +1,4 @@
-//! MIMUSIC cloud sync (Fase 1): Supabase Auth + last_session + listen_events.
+//! MIMUSIC cloud sync: Supabase Auth + last_session + listen_events + device_presence.
 //!
 //! YouTube cookies never leave the device. This module only talks to Supabase
 //! with Google ID tokens / access tokens.
@@ -6,26 +6,38 @@
 mod auth;
 mod client;
 mod outbox;
+mod realtime;
 
 pub use auth::{AuthTokens, Config, sign_in_with_id_token, sign_out};
-pub use client::{LastSession, ListenEventDraft, fetch_last_session, insert_listen_event, upsert_last_session};
+pub use client::{
+    DevicePresence, LastSession, ListenEventDraft, PresenceDraft, fetch_device_presence, fetch_last_session,
+    insert_listen_event, request_pause, upsert_device_presence, upsert_last_session,
+};
 pub use outbox::{Outbox, PendingSession};
+pub use realtime::PresenceSink;
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 
 const VAULT: &str = "mimusic supabase";
 const CONFIG_FILE: &str = "mimusic_cloud.json";
+const DEVICE_ID_FILE: &str = "mimusic_device_id.txt";
+/// Spec: desktop device_label.
+pub const DEVICE_LABEL: &str = "Laptop";
 
 /// Runtime handle shared with the UI / playback.
 pub struct Cloud {
     pub config: Config,
     data_dir: PathBuf,
+    device_id: String,
     tokens: Mutex<Option<AuthTokens>>,
     outbox: Mutex<Outbox>,
     http: reqwest::Client,
+    presence: PresenceSink,
+    realtime_stop: Mutex<Option<Arc<AtomicBool>>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -53,16 +65,39 @@ impl Cloud {
         };
         let tokens = auth::load_tokens(data_dir);
         let outbox = Outbox::load(data_dir);
+        let device_id = load_or_create_device_id(data_dir);
+        log::info!(target: "MIMUSIC", "device_id={device_id} label={DEVICE_LABEL}");
         Some(Arc::new(Self {
             config,
             data_dir: data_dir.to_path_buf(),
+            device_id,
             tokens: Mutex::new(tokens),
             outbox: Mutex::new(outbox),
             http: crate::proxy::apply(reqwest::Client::builder())
                 .user_agent(concat!("ytm-rs/", env!("CARGO_PKG_VERSION")))
                 .build()
                 .unwrap_or_else(|_| reqwest::Client::new()),
+            presence: Arc::new(Mutex::new(Vec::new())),
+            realtime_stop: Mutex::new(None),
         }))
+    }
+
+    pub fn device_id(&self) -> &str {
+        &self.device_id
+    }
+
+    #[allow(dead_code)]
+    pub fn presence_sink(&self) -> PresenceSink {
+        self.presence.clone()
+    }
+
+    /// Snapshot of rows received via Realtime / initial fetch (may include this device).
+    pub fn presence_snapshot(&self) -> Vec<DevicePresence> {
+        self.presence.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    pub fn replace_presence(&self, rows: Vec<DevicePresence>) {
+        *self.presence.lock().unwrap_or_else(|e| e.into_inner()) = rows;
     }
 
     /// Write config from Settings (or first-run). Does not sign in.
@@ -106,6 +141,7 @@ impl Cloud {
             self.persist_outbox();
             return Ok(false);
         };
+        let access = self.ensure_fresh_token(access.clone()).await.unwrap_or(access);
         match upsert_last_session(&self.http, &self.config, &access, &session).await {
             Ok(accepted) => {
                 if !accepted {
@@ -134,6 +170,7 @@ impl Cloud {
             self.persist_outbox();
             return Ok(());
         };
+        let access = self.ensure_fresh_token(access.clone()).await.unwrap_or(access);
         match insert_listen_event(&self.http, &self.config, &access, &draft).await {
             Ok(()) => Ok(()),
             Err(e) => {
@@ -193,7 +230,8 @@ impl Cloud {
         Ok(())
     }
 
-    /// Fetch remote last_session (for Resume across devices).
+    /// Fetch remote last_session (kept for Stats / later; presence uses `pull_presence`).
+    #[allow(dead_code)]
     pub async fn pull_last_session(&self) -> anyhow::Result<Option<LastSession>> {
         let Some(access) = self.access_token() else {
             return Ok(None);
@@ -249,12 +287,117 @@ impl Cloud {
         Ok(())
     }
 
+    pub async fn push_presence(&self, mut draft: PresenceDraft) -> anyhow::Result<bool> {
+        draft.device_id = self.device_id.clone();
+        if draft.device_label.is_empty() {
+            draft.device_label = DEVICE_LABEL.into();
+        }
+        let Some(access) = self.access_token() else {
+            return Ok(false);
+        };
+        let access = self.ensure_fresh_token(access.clone()).await.unwrap_or(access);
+        match upsert_device_presence(&self.http, &self.config, &access, &draft).await {
+            Ok(ok) => {
+                log::info!(
+                    target: "MIMUSIC",
+                    "upsert_device_presence accepted={ok} device_id={} playing={} video={:?} pos={}",
+                    draft.device_id,
+                    draft.is_playing,
+                    draft.video_id,
+                    draft.position_ms
+                );
+                Ok(ok)
+            }
+            Err(e) => {
+                log::warn!(target: "MIMUSIC", "upsert_device_presence failed: {e:#}");
+                Err(e)
+            }
+        }
+    }
+
+    pub async fn pull_presence(&self) -> anyhow::Result<Vec<DevicePresence>> {
+        let Some(access) = self.access_token() else {
+            return Ok(Vec::new());
+        };
+        let access = self.ensure_fresh_token(access).await?;
+        let rows = fetch_device_presence(&self.http, &self.config, &access).await?;
+        log::info!(target: "MIMUSIC", "pull_presence rows={} mine={}", rows.len(), self.device_id);
+        self.replace_presence(rows.clone());
+        Ok(rows)
+    }
+
+    pub async fn request_other_pause(&self, other_device_id: &str) -> anyhow::Result<bool> {
+        let Some(access) = self.access_token() else {
+            anyhow::bail!("not signed in");
+        };
+        let access = self.ensure_fresh_token(access).await?;
+        log::info!(target: "MIMUSIC", "request_pause sent target_device_id={other_device_id}");
+        match request_pause(&self.http, &self.config, &access, other_device_id).await {
+            Ok(ok) => {
+                log::info!(target: "MIMUSIC", "request_pause accepted={ok} target_device_id={other_device_id}");
+                Ok(ok)
+            }
+            Err(e) => {
+                log::warn!(target: "MIMUSIC", "request_pause failed: {e:#}");
+                Err(e)
+            }
+        }
+    }
+
+    /// Begin Realtime (idempotent). Spawn the returned future on the app runtime.
+    pub fn begin_realtime_waking(
+        self: &Arc<Self>,
+        wake: impl Fn() + Send + Sync + 'static,
+    ) -> Option<impl std::future::Future<Output = ()> + Send + 'static> {
+        {
+            let mut slot = self.realtime_stop.lock().unwrap_or_else(|e| e.into_inner());
+            if slot.is_some() {
+                return None;
+            }
+            *slot = Some(Arc::new(AtomicBool::new(false)));
+        }
+        let stop = self.realtime_stop.lock().unwrap_or_else(|e| e.into_inner()).clone().unwrap();
+        let cloud = Arc::clone(self);
+        let sink = self.presence.clone();
+        let config = self.config.clone();
+        let wake = Arc::new(wake);
+        Some(async move {
+            let _ = cloud.pull_presence().await;
+            wake();
+            let access_fn = {
+                let c = Arc::clone(&cloud);
+                move || c.access_token()
+            };
+            let wake2 = Arc::clone(&wake);
+            realtime::run(config, access_fn, sink, move || wake2(), stop).await;
+        })
+    }
+
+    pub fn stop_realtime(&self) {
+        if let Some(stop) = self.realtime_stop.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            stop.store(true, Ordering::Relaxed);
+        }
+    }
+
     fn persist_outbox(&self) {
         if let Ok(ob) = self.outbox.lock()
             && let Err(e) = ob.save(&self.data_dir) {
                 log::warn!("mimusic outbox save: {e:#}");
             }
     }
+}
+
+fn load_or_create_device_id(data_dir: &Path) -> String {
+    let path = data_dir.join(DEVICE_ID_FILE);
+    if let Ok(s) = std::fs::read_to_string(&path) {
+        let t = s.trim();
+        if !t.is_empty() {
+            return t.to_owned();
+        }
+    }
+    let id = uuid::Uuid::new_v4().to_string();
+    let _ = std::fs::write(&path, &id);
+    id
 }
 
 /// Unix time in milliseconds (UTC wall clock of this device).

@@ -238,8 +238,11 @@ impl App {
                 Err(e) => self.toast(crate::tr!("backend-error", operation = "ListenBrainz", error = e.to_string())),
             }
         }
-        self.mimusic_take_resume();
+        self.mimusic_ensure_realtime();
+        self.mimusic_apply_presence();
+        let presence_force = self.mimusic_session_gen != self.generation;
         self.mimusic_push_session();
+        self.mimusic_push_presence(presence_force);
         let mimusic_on = self.mimusic.as_ref().is_some_and(|c| c.signed_in());
         let (lastfm, listenbrainz) = (self.lastfm_user.is_some(), self.listenbrainz_user.is_some());
         if !lastfm && !listenbrainz && !mimusic_on {
@@ -276,6 +279,9 @@ impl App {
             // A play that starts past the mark (last session's song picked up, a long track
             // where it was left) was counted when it got there before.
             self.scrobble = Some((self.generation, due));
+            // Freeze context with this generation: by the time we scrobble, queue_source may
+            // already be the next song's playlist/album.
+            self.mimusic_listen_context = self.mimusic_play_context();
             if lastfm {
                 self.backend.spawn(crate::lastfm::now_playing(&http, &play));
             }
@@ -302,110 +308,145 @@ impl App {
         }
     }
 
-    fn mimusic_take_resume(&mut self) {
-        let taken = self.mimusic_resume_slot.lock().ok().and_then(|mut slot| slot.take());
-        if let Some(s) = taken {
-            self.mimusic_resume = Some(s);
-            self.mimusic_maybe_offer_resume();
-        }
-    }
-
-    /// Pull when the window regains focus, and about every 60s while nothing is playing.
-    pub(super) fn mimusic_poll_sync(&mut self, refocused: bool, now: f64) {
-        if !self.mimusic.as_ref().is_some_and(|c| c.signed_in()) {
-            return;
-        }
-        // Don't pull while local playback owns the session.
-        if self.playing() || self.buffering {
-            return;
-        }
-        let due = refocused || self.mimusic_sync_at.is_none_or(|t| now - t >= 60.0);
-        if !due {
-            return;
-        }
-        self.mimusic_sync_at = Some(now);
-        self.mimusic_sync_now();
-    }
-
-    /// Background: flush outbox + pull last_session into `mimusic_resume_slot`.
-    pub(super) fn mimusic_sync_now(&mut self) {
+    pub(super) fn mimusic_ensure_realtime(&mut self) {
         let Some(cloud) = self.mimusic.clone().filter(|c| c.signed_in()) else { return };
-        let slot = self.mimusic_resume_slot.clone();
+        if self.mimusic_realtime_started {
+            return;
+        }
+        self.mimusic_realtime_started = true;
         let backend = self.backend.clone();
+        if let Some(fut) = cloud.begin_realtime_waking(move || backend.wake()) {
+            self.backend.spawn(fut);
+        }
+        // Also flush outbox once when Realtime starts.
+        let cloud2 = cloud.clone();
         self.backend.spawn(async move {
-            let _ = cloud.flush().await;
-            match cloud.pull_last_session().await {
-                Ok(Some(s)) => {
-                    if let Ok(mut g) = slot.lock() {
-                        *g = Some(s);
-                    }
-                }
-                Ok(None) => {}
-                Err(e) => log::warn!("mimusic pull last_session: {e:#}"),
-            }
-            backend.wake();
+            let _ = cloud2.flush().await;
         });
     }
 
-    fn mimusic_should_offer(&self, s: &crate::mimusic_cloud::LastSession) -> bool {
-        if s.device_label == "desktop" || s.position_ms <= 0 || s.video_id.is_empty() {
+    /// Spec: "sonando" = is_playing and server `updated_at` younger than 45s.
+    pub(super) fn mimusic_presence_is_live(p: &crate::mimusic_cloud::DevicePresence) -> bool {
+        if !p.is_playing {
             return false;
         }
-        if self.mimusic_dismissed_at.as_ref() == Some(&s.client_updated_at) {
+        let Some(updated) = crate::mimusic_cloud::parse_rfc3339_ms(&p.updated_at) else {
             return false;
-        }
-        let remote_ms = crate::mimusic_cloud::parse_rfc3339_ms(&s.client_updated_at).unwrap_or(0);
-        remote_ms > self.mimusic_last_pushed_at_ms
+        };
+        crate::mimusic_cloud::client_now_ms() - updated < 45_000
     }
 
-    fn mimusic_maybe_offer_resume(&mut self) {
-        if self.mimusic_resume_active || self.playing() || self.buffering {
-            return;
-        }
-        let Some(s) = self.mimusic_resume.clone() else { return };
-        if !self.mimusic_should_offer(&s) {
-            return;
-        }
-        let secs = (s.position_ms.max(0) as u64) / 1000;
-        let time = format!("{}:{:02}", secs / 60, secs % 60);
-        let artist = if s.artist.is_empty() { "—" } else { s.artist.as_str() };
-        self.toast(crate::tr!(
-            "mimusic-resume-prompt",
-            title = s.title.as_str(),
-            artist = artist,
-            time = time.as_str()
-        ));
-        self.mimusic_resume_active = true;
+    fn mimusic_presence_key(p: &crate::mimusic_cloud::DevicePresence) -> String {
+        format!(
+            "{}|{}|{}",
+            p.device_id,
+            p.video_id.as_deref().unwrap_or(""),
+            p.client_updated_at
+        )
     }
 
-    pub(super) fn mimusic_dismiss_resume(&mut self) {
-        if let Some(s) = &self.mimusic_resume {
-            self.mimusic_dismissed_at = Some(s.client_updated_at.clone());
-        }
-        self.mimusic_resume_active = false;
-        self.toast = None;
-    }
+    fn mimusic_apply_presence(&mut self) {
+        let Some(cloud) = self.mimusic.clone().filter(|c| c.signed_in()) else { return };
+        let mine = cloud.device_id().to_owned();
+        let rows = cloud.presence_snapshot();
 
-    pub(super) fn mimusic_play_resume(&mut self) {
-        let Some(s) = self.mimusic_resume.take() else {
-            self.mimusic_resume_active = false;
+        // Obey remote pause on our own row.
+        if let Some(own) = rows.iter().find(|r| r.device_id == mine)
+            && let Some(req) = own.pause_requested_at.as_deref()
+        {
+            let req_ms = crate::mimusic_cloud::parse_rfc3339_ms(req).unwrap_or(0);
+            if req_ms > self.mimusic_last_local_play_ms && self.playing() {
+                log::info!(target: "MIMUSIC", "request_pause received; pausing local playback");
+                self.audio.send(crate::audio::AudioCmd::Pause);
+                self.mimusic_push_presence(true);
+            }
+        }
+
+        let others: Vec<_> = rows.into_iter().filter(|r| r.device_id != mine).collect();
+        let pick = others
+            .iter()
+            .filter(|p| p.video_id.as_ref().is_some_and(|id| !id.is_empty()))
+            .filter(|p| !self.mimusic_presence_dismissed.contains(&Self::mimusic_presence_key(p)))
+            .max_by_key(|p| {
+                let live = Self::mimusic_presence_is_live(p);
+                let updated = crate::mimusic_cloud::parse_rfc3339_ms(&p.updated_at).unwrap_or(0);
+                (live, updated)
+            })
+            .cloned();
+
+        let Some(p) = pick else {
+            if self.mimusic_presence_active {
+                self.mimusic_presence_active = false;
+                self.mimusic_presence_card = None;
+                self.toast = None;
+            }
             return;
         };
-        self.mimusic_dismissed_at = Some(s.client_updated_at.clone());
-        self.mimusic_resume_active = false;
+
+        let live = Self::mimusic_presence_is_live(&p);
+        let title = p.title.clone().unwrap_or_else(|| "—".into());
+        let device = match p.device_label.as_str() {
+            "Cel" | "phone" | "tv" => crate::tr!("mimusic-device-phone"),
+            _ => crate::tr!("mimusic-device-laptop"),
+        };
+        let msg = if live {
+            crate::tr!("mimusic-presence-live", title = title.as_str(), device = device)
+        } else {
+            crate::tr!("mimusic-presence-paused", title = title.as_str(), device = device)
+        };
+        let same = self.mimusic_presence_card.as_ref().is_some_and(|c| {
+            c.device_id == p.device_id && c.video_id == p.video_id && c.client_updated_at == p.client_updated_at && c.is_playing == p.is_playing
+        });
+        self.mimusic_presence_card = Some(p);
+        if !same || !self.mimusic_presence_active {
+            self.toast(msg);
+            self.mimusic_presence_active = true;
+        }
+    }
+
+    pub(super) fn mimusic_dismiss_presence(&mut self) {
+        if let Some(p) = &self.mimusic_presence_card {
+            self.mimusic_presence_dismissed.insert(Self::mimusic_presence_key(p));
+        }
+        self.mimusic_presence_active = false;
+        self.mimusic_presence_card = None;
         self.toast = None;
-        let at = Duration::from_millis(s.position_ms.max(0) as u64);
+    }
+
+    pub(super) fn mimusic_listen_here(&mut self) {
+        let Some(p) = self.mimusic_presence_card.take() else {
+            self.mimusic_presence_active = false;
+            return;
+        };
+        self.mimusic_presence_dismissed.insert(Self::mimusic_presence_key(&p));
+        self.mimusic_presence_active = false;
+        self.toast = None;
+        let video_id = p.video_id.clone().unwrap_or_default();
+        if video_id.is_empty() {
+            return;
+        }
+        let live = Self::mimusic_presence_is_live(&p);
+        let mut at_ms = p.position_ms.max(0) as i64;
+        if live {
+            let client = crate::mimusic_cloud::parse_rfc3339_ms(&p.client_updated_at).unwrap_or(0);
+            let elapsed = (crate::mimusic_cloud::client_now_ms() - client).max(0);
+            at_ms = at_ms.saturating_add(elapsed);
+        }
+        if let Some(dur) = p.duration_ms.filter(|&d| d > 0) {
+            at_ms = at_ms.min(dur as i64);
+        }
+        let at = Duration::from_millis(at_ms.max(0) as u64);
         let track = crate::model::Track {
-            id: s.video_id,
-            title: s.title,
-            artists: if s.artist.is_empty() {
-                Vec::new()
-            } else {
-                vec![crate::model::Link { name: s.artist, id: None }]
+            id: video_id,
+            title: p.title.unwrap_or_default(),
+            artists: match p.artist.filter(|a| !a.is_empty()) {
+                Some(a) => vec![crate::model::Link { name: a, id: None }],
+                None => Vec::new(),
             },
-            duration: s.duration_ms.filter(|&d| d > 0).map(|d| (d as u32 / 1000).max(1)),
+            duration: p.duration_ms.filter(|&d| d > 0).map(|d| (d as u32 / 1000).max(1)),
             ..Default::default()
         };
+        let other_id = p.device_id.clone();
         let queued = super::jam::to_come(self);
         let played = if self.jam.guest() {
             self.queue.replace(vec![track], 0, None)
@@ -419,8 +460,65 @@ impl App {
             self.picked = true;
             self.recoveries = 0;
             self.video_choice = None;
-            // Counts as a new play on this device; next push uses device_label=desktop.
+            self.mimusic_last_local_play_ms = crate::mimusic_cloud::client_now_ms();
             self.play_current_at(at, true);
+            if let Some(cloud) = self.mimusic.clone().filter(|c| c.signed_in()) {
+                self.backend.spawn(async move {
+                    let _ = cloud.request_other_pause(&other_id).await;
+                });
+            }
+            self.mimusic_push_presence(true);
+        }
+    }
+
+    /// `force`: pause / seek / track change. Otherwise ~15s heartbeat while playing.
+    pub(super) fn mimusic_push_presence(&mut self, force: bool) {
+        let Some(cloud) = self.mimusic.clone().filter(|c| c.signed_in()) else { return };
+        let now = crate::unix_secs() as f64;
+        let playing = self.playing();
+        if !force {
+            if !playing {
+                return;
+            }
+            if now - self.mimusic_presence_pushed_at < 15.0 {
+                return;
+            }
+        }
+        let Some(t) = self.heard_song() else {
+            if force && !playing {
+                // Paused with no track: still heartbeat stopped state if we had something.
+                return;
+            }
+            return;
+        };
+        let pos = self.audio.status.position().as_millis() as i32;
+        let dur = self.audio.status.duration_ms.load(Ordering::Relaxed) as i32;
+        let (context_type, context_id) = self.mimusic_play_context();
+        let draft = crate::mimusic_cloud::PresenceDraft {
+            device_id: String::new(),
+            device_label: crate::mimusic_cloud::DEVICE_LABEL.into(),
+            video_id: Some(t.id.clone()),
+            title: Some(t.title.clone()),
+            artist: Some(t.artist_line()),
+            position_ms: pos.max(0),
+            duration_ms: (dur > 0).then_some(dur),
+            is_playing: playing,
+            context_type,
+            context_id,
+            client_updated_at_ms: crate::mimusic_cloud::client_now_ms(),
+        };
+        self.mimusic_presence_pushed_at = now;
+        self.backend.spawn(async move {
+            let _ = cloud.push_presence(draft).await;
+        });
+    }
+
+    /// Playlist/album the queue was started from, for MIMUSIC last_session / listen_events.
+    fn mimusic_play_context(&self) -> (Option<String>, Option<String>) {
+        match self.queue_source.as_ref().filter(|_| !self.queue.plays_elsewhere()) {
+            Some(crate::model::Target::Playlist(id)) => (Some("playlist".into()), Some(id.clone())),
+            Some(crate::model::Target::Album(id)) => (Some("album".into()), Some(id.clone())),
+            _ => (None, None),
         }
     }
 
@@ -437,14 +535,15 @@ impl App {
         let pos = self.audio.status.position().as_millis() as i32;
         let dur = self.audio.status.duration_ms.load(Ordering::Relaxed) as i32;
         let client_updated_at_ms = crate::mimusic_cloud::client_now_ms();
+        let (context_type, context_id) = self.mimusic_play_context();
         let session = crate::mimusic_cloud::PendingSession {
             video_id: t.id.clone(),
             title: t.title.clone(),
             artist: t.artist_line(),
             position_ms: pos.max(0),
             duration_ms: (dur > 0).then_some(dur),
-            context_type: None,
-            context_id: None,
+            context_type,
+            context_id,
             device_label: "desktop".into(),
             client_updated_at_ms,
         };
@@ -462,6 +561,7 @@ impl App {
         if played_ms < 30_000 {
             return;
         }
+        let (context_type, context_id) = self.mimusic_listen_context.clone();
         let draft = crate::mimusic_cloud::ListenEventDraft {
             id: uuid::Uuid::new_v4().to_string(),
             video_id,
@@ -469,8 +569,8 @@ impl App {
             artist,
             played_ms,
             listened_at_ms: crate::mimusic_cloud::client_now_ms(),
-            context_type: None,
-            context_id: None,
+            context_type,
+            context_id,
             device_label: "desktop".into(),
         };
         self.backend.spawn(async move {

@@ -9,6 +9,7 @@ use super::ms_to_rfc3339;
 use super::outbox::PendingSession;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[allow(dead_code)]
 pub struct LastSession {
     pub user_id: String,
     pub video_id: String,
@@ -21,6 +22,40 @@ pub struct LastSession {
     pub device_label: String,
     pub client_updated_at: String,
     pub updated_at: String,
+}
+
+/// One row of `device_presence` (live presence; see MIMUSIC presence spec).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DevicePresence {
+    pub user_id: String,
+    pub device_id: String,
+    pub device_label: String,
+    pub video_id: Option<String>,
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub position_ms: i32,
+    pub duration_ms: Option<i32>,
+    pub is_playing: bool,
+    pub context_type: Option<String>,
+    pub context_id: Option<String>,
+    pub client_updated_at: String,
+    pub pause_requested_at: Option<String>,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PresenceDraft {
+    pub device_id: String,
+    pub device_label: String,
+    pub video_id: Option<String>,
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub position_ms: i32,
+    pub duration_ms: Option<i32>,
+    pub is_playing: bool,
+    pub context_type: Option<String>,
+    pub context_id: Option<String>,
+    pub client_updated_at_ms: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -70,6 +105,7 @@ pub async fn upsert_last_session(
     Ok(accepted)
 }
 
+#[allow(dead_code)]
 pub async fn fetch_last_session(
     http: &reqwest::Client,
     config: &Config,
@@ -117,6 +153,67 @@ pub async fn insert_listen_event(
     }
     let text = res.text().await.unwrap_or_default();
     anyhow::bail!("insert listen_events {status}: {text}");
+}
+
+pub async fn upsert_device_presence(
+    http: &reqwest::Client,
+    config: &Config,
+    access: &str,
+    p: &PresenceDraft,
+) -> anyhow::Result<bool> {
+    let url = format!("{}/rest/v1/rpc/upsert_device_presence", config.supabase_url);
+    let body = json!({
+        "p_device_id": p.device_id,
+        "p_device_label": p.device_label,
+        "p_video_id": p.video_id,
+        "p_title": p.title,
+        "p_artist": p.artist,
+        "p_position_ms": p.position_ms,
+        "p_duration_ms": p.duration_ms,
+        "p_is_playing": p.is_playing,
+        "p_context_type": p.context_type,
+        "p_context_id": p.context_id,
+        "p_client_updated_at": ms_to_rfc3339(p.client_updated_at_ms),
+    });
+    let res = headers(http.post(&url), config, access).json(&body).send().await?;
+    let status = res.status();
+    let text = res.text().await.unwrap_or_default();
+    if !status.is_success() {
+        anyhow::bail!("upsert_device_presence {status}: {text}");
+    }
+    Ok(serde_json::from_str(&text).unwrap_or(false))
+}
+
+pub async fn fetch_device_presence(
+    http: &reqwest::Client,
+    config: &Config,
+    access: &str,
+) -> anyhow::Result<Vec<DevicePresence>> {
+    let url = format!("{}/rest/v1/device_presence?select=*", config.supabase_url);
+    let res = headers(http.get(&url), config, access).send().await?;
+    let status = res.status();
+    let text = res.text().await.unwrap_or_default();
+    if !status.is_success() {
+        anyhow::bail!("fetch device_presence {status}: {text}");
+    }
+    Ok(serde_json::from_str(&text).unwrap_or_default())
+}
+
+pub async fn request_pause(
+    http: &reqwest::Client,
+    config: &Config,
+    access: &str,
+    device_id: &str,
+) -> anyhow::Result<bool> {
+    let url = format!("{}/rest/v1/rpc/request_pause", config.supabase_url);
+    let body = json!({ "p_device_id": device_id });
+    let res = headers(http.post(&url), config, access).json(&body).send().await?;
+    let status = res.status();
+    let text = res.text().await.unwrap_or_default();
+    if !status.is_success() {
+        anyhow::bail!("request_pause {status}: {text}");
+    }
+    Ok(serde_json::from_str(&text).unwrap_or(false))
 }
 
 pub async fn delete_old_events(

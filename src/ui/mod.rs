@@ -511,22 +511,26 @@ pub struct App {
     mimusic_id_token: String,
     mimusic_busy: Arc<AtomicBool>,
     mimusic_msg: Option<String>,
-    /// Remote last_session for the Resume banner (other device).
-    mimusic_resume: Option<crate::mimusic_cloud::LastSession>,
-    /// Filled by background pull; drained on the UI thread.
-    mimusic_resume_slot: Arc<std::sync::Mutex<Option<crate::mimusic_cloud::LastSession>>>,
-    /// Toast currently offers MIMUSIC resume (Play / Dismiss).
-    mimusic_resume_active: bool,
-    /// `client_updated_at` the user dismissed; don't re-offer that stamp.
-    mimusic_dismissed_at: Option<String>,
-    /// Last `client_updated_at_ms` this desktop pushed (to ignore our own / older sessions).
+    /// Last `client_updated_at_ms` this desktop pushed to last_session.
     mimusic_last_pushed_at_ms: i64,
-    /// App time (s) of last MIMUSIC pull while idle.
-    mimusic_sync_at: Option<f64>,
-    /// Generation last pushed to MIMUSIC session.
+    /// Generation last pushed to MIMUSIC last_session.
     mimusic_session_gen: u64,
-    /// App time (s) of last MIMUSIC session network push.
+    /// App time (s) of last MIMUSIC last_session network push.
     mimusic_session_pushed_at: f64,
+    /// Playlist/album context frozen when the current play generation started (for listen_events).
+    mimusic_listen_context: (Option<String>, Option<String>),
+    /// Live presence card for another device (spec: MIMUSIC presencia en vivo).
+    mimusic_presence_card: Option<crate::mimusic_cloud::DevicePresence>,
+    /// Toast shows Listen here / Continue here / Dismiss for presence.
+    mimusic_presence_active: bool,
+    /// Dismissed keys: `device_id|video_id|client_updated_at`.
+    mimusic_presence_dismissed: std::collections::HashSet<String>,
+    /// App time (s) of last presence upsert.
+    mimusic_presence_pushed_at: f64,
+    /// Wall-clock ms of last local play/resume (for pause_requested_at).
+    mimusic_last_local_play_ms: i64,
+    /// Realtime listener already spawned for this session.
+    mimusic_realtime_started: bool,
     /// The Last.fm account scrobbles go to; a sign-in in progress and its outcome.
     lastfm_user: Option<String>,
     lastfm_busy: Arc<AtomicBool>,
@@ -1247,14 +1251,16 @@ impl App {
             mimusic_id_token: String::new(),
             mimusic_busy: Default::default(),
             mimusic_msg: None,
-            mimusic_resume: None,
-            mimusic_resume_slot: Default::default(),
-            mimusic_resume_active: false,
-            mimusic_dismissed_at: None,
             mimusic_last_pushed_at_ms: 0,
-            mimusic_sync_at: None,
             mimusic_session_gen: 0,
             mimusic_session_pushed_at: 0.0,
+            mimusic_listen_context: (None, None),
+            mimusic_presence_card: None,
+            mimusic_presence_active: false,
+            mimusic_presence_dismissed: Default::default(),
+            mimusic_presence_pushed_at: 0.0,
+            mimusic_last_local_play_ms: 0,
+            mimusic_realtime_started: false,
             backend,
             audio,
             ch,
@@ -1754,8 +1760,8 @@ impl App {
             m.set_enabled(app.media_controls);
             m.sync_modes(app.queue.shuffled(), app.queue.repeat);
         }
-        // MIMUSIC: drain outbox + pull remote last_session when already signed in.
-        app.mimusic_sync_now();
+        // MIMUSIC: Realtime + presence card (and outbox flush) when already signed in.
+        app.mimusic_ensure_realtime();
         app
     }
 
@@ -2164,7 +2170,9 @@ impl App {
     /// folder, if it has one.
     fn toast_hold(&self) -> f32 {
         let secs = self.look().app.toast_look.secs.max(1.5);
-        if self.undo.is_some() || self.shown_folder().is_some() || self.mimusic_resume_active {
+        if self.mimusic_presence_active {
+            60.0 * 60.0
+        } else if self.undo.is_some() || self.shown_folder().is_some() {
             secs.max(7.0)
         } else {
             secs
@@ -2483,7 +2491,6 @@ impl eframe::App for App {
         self.sync_song_notification(ctx);
         self.sync_scrobbles();
         self.sync_server_queue(refocused, now);
-        self.mimusic_poll_sync(refocused, now);
         self.tick_updates(ctx, now);
         let np = widgets::NowPlaying {
             song: self.playing_song(),
@@ -2505,15 +2512,29 @@ impl eframe::App for App {
             }
         }
         if self.toast.is_none() {
-            if self.mimusic_resume_active {
-                self.mimusic_dismiss_resume();
+            if self.mimusic_presence_active {
+                // Presence card expired without Dismiss: keep offering until dismissed.
+                if let Some(card) = &self.mimusic_presence_card {
+                    let title = card.title.clone().unwrap_or_else(|| "—".into());
+                    let device = match card.device_label.as_str() {
+                        "Cel" | "phone" | "tv" => crate::tr!("mimusic-device-phone"),
+                        _ => crate::tr!("mimusic-device-laptop"),
+                    };
+                    let live = Self::mimusic_presence_is_live(card);
+                    let msg = if live {
+                        crate::tr!("mimusic-presence-live", title = title.as_str(), device = device)
+                    } else {
+                        crate::tr!("mimusic-presence-paused", title = title.as_str(), device = device)
+                    };
+                    self.toast = Some((msg, now));
+                }
             }
             self.settle();
             if let Some(msg) = self.toast_after_unlike.take() {
                 self.toast = Some((msg, now));
                 ctx.request_repaint();
             }
-        } else if self.undo.is_some() || self.mimusic_resume_active {
+        } else if self.undo.is_some() || self.mimusic_presence_active {
             // Its time runs out even with the window hidden, when nothing else draws.
             ctx.request_repaint_after(Duration::from_secs(1));
         }

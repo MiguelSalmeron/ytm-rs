@@ -680,6 +680,7 @@ impl App {
         self.resume_at = None;
         self.resume_counts = false;
         self.ended = false;
+        self.mimusic_last_local_play_ms = crate::mimusic_cloud::client_now_ms();
         let before = self.generation;
         self.generation = self.alloc_generation();
         self.queue.expect_playback(self.generation);
@@ -1211,6 +1212,7 @@ impl App {
         } else {
             self.audio.send(AudioCmd::Seek(at));
         }
+        self.mimusic_push_presence(true);
     }
 
     pub(super) fn toggle(&mut self) {
@@ -1231,6 +1233,10 @@ impl App {
         let playing = self.playing();
         // The media controls catch up in `logic` once the player has switched.
         self.audio.send(if playing { AudioCmd::Pause } else { AudioCmd::Resume });
+        if !playing {
+            self.mimusic_last_local_play_ms = crate::mimusic_cloud::client_now_ms();
+        }
+        self.mimusic_push_presence(true);
     }
 
     /// The Shuffle button: on, or off putting the queue back in order (see `Queue::toggle_shuffle`).
