@@ -374,9 +374,35 @@ mod tests {
             "device_label": "desktop"
         }"#;
         let d: ListenEventDraft = serde_json::from_str(legacy).unwrap();
+        assert_eq!(d.video_id, "AqbjY02-ya0");
+        assert_eq!(d.played_ms, 30_000);
         assert!(d.device_id.is_none());
         assert!(d.artist_id.is_none());
+        assert!(d.album_id.is_none());
+        assert!(d.album_title.is_none());
+        assert!(d.thumbnail_url.is_none());
+        assert!(d.context_name.is_none());
         assert!(!d.is_video);
         assert_eq!(d.device_label, "desktop");
+    }
+
+    #[test]
+    fn old_outbox_envelope_still_loads() {
+        let legacy = r#"{
+            "session": null,
+            "events": [{
+                "id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+                "video_id": "vid",
+                "title": "T",
+                "artist": "A",
+                "played_ms": 30000,
+                "listened_at_ms": 1765692517000,
+                "device_label": "desktop"
+            }]
+        }"#;
+        let box_: crate::mimusic_cloud::Outbox = serde_json::from_str(legacy).unwrap();
+        assert_eq!(box_.events.len(), 1);
+        assert!(box_.events[0].device_id.is_none());
+        assert!(!box_.events[0].is_video);
     }
 }

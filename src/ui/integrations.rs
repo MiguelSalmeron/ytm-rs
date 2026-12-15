@@ -526,7 +526,6 @@ impl App {
         if !self.mimusic.as_ref().is_some_and(|c| c.signed_in()) {
             return;
         }
-        let now_ms = crate::mimusic_cloud::client_now_ms();
         let play_gen = self.generation;
         if self.mimusic_listen_gen != play_gen {
             self.mimusic_listen_gen = play_gen;
@@ -534,7 +533,13 @@ impl App {
             self.mimusic_listen_context = (ct, cid);
             self.mimusic_listen_context_name = cname;
         }
-        let ready = self.mimusic_listen_play.tick(play_gen, self.playing(), self.buffering, now_ms);
+        let ready = self.mimusic_listen_play.tick(
+            play_gen,
+            self.playing(),
+            self.buffering,
+            std::time::Instant::now(),
+            crate::mimusic_cloud::client_now_ms(),
+        );
         let Some((played_ms, listened_at_ms)) = ready else { return };
         let Some(t) = self.heard_song().cloned() else { return };
         self.mimusic_record_listen(&t, played_ms, listened_at_ms);
@@ -596,6 +601,7 @@ impl App {
             context_type,
             context_id,
             device_label: "desktop".into(),
+            // Same stable id as device_presence (`load_or_create_device_id` / Cloud::device_id).
             device_id: Some(cloud.device_id().to_owned()),
             artist_id: t.first_artist_id().map(str::to_owned),
             album_id: t.album.as_ref().and_then(|a| a.id.clone()),

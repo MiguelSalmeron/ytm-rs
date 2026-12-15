@@ -386,7 +386,9 @@ impl Cloud {
     }
 }
 
-fn load_or_create_device_id(data_dir: &Path) -> String {
+/// Stable device id shared by `device_presence` and `listen_events`.
+/// Reads `mimusic_device_id.txt` or creates it once — never a second id for listens.
+pub(crate) fn load_or_create_device_id(data_dir: &Path) -> String {
     let path = data_dir.join(DEVICE_ID_FILE);
     if let Ok(s) = std::fs::read_to_string(&path) {
         let t = s.trim();
@@ -499,5 +501,16 @@ mod tests {
         assert_eq!(ms_to_rfc3339(0), "1970-01-01T00:00:00.000Z");
         assert_eq!(parse_rfc3339_ms("1970-01-01T00:00:00.000Z"), Some(0));
         assert_eq!(parse_rfc3339_ms(&ms_to_rfc3339(1_700_000_000_000)), Some(1_700_000_000_000));
+    }
+
+    #[test]
+    fn device_id_load_or_create_is_stable() {
+        let dir = std::env::temp_dir().join(format!("mimusic-device-id-{}", uuid::Uuid::new_v4()));
+        let _ = std::fs::create_dir_all(&dir);
+        let a = load_or_create_device_id(&dir);
+        let b = load_or_create_device_id(&dir);
+        assert_eq!(a, b);
+        assert!(!a.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
