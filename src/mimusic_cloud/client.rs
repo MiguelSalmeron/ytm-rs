@@ -69,6 +69,69 @@ pub struct ListenEventDraft {
     pub context_type: Option<String>,
     pub context_id: Option<String>,
     pub device_label: String,
+    /// Same stable id as `device_presence` on this machine. Optional for old outbox rows.
+    #[serde(default)]
+    pub device_id: Option<String>,
+    #[serde(default)]
+    pub artist_id: Option<String>,
+    #[serde(default)]
+    pub album_id: Option<String>,
+    #[serde(default)]
+    pub album_title: Option<String>,
+    #[serde(default)]
+    pub thumbnail_url: Option<String>,
+    #[serde(default)]
+    pub context_name: Option<String>,
+    #[serde(default)]
+    pub is_video: bool,
+}
+
+/// Columns added by fase3_recaps_sync; omitted on a one-shot legacy retry.
+#[cfg_attr(not(test), allow(dead_code))]
+pub const CLOUD_RECAPS_LISTEN_COLUMNS: &[&str] = &[
+    "device_id",
+    "artist_id",
+    "album_id",
+    "album_title",
+    "thumbnail_url",
+    "context_name",
+    "is_video",
+];
+
+/// PostgREST row for `listen_events`. When [include_meta] is false, the seven new columns are omitted.
+pub fn listen_event_row(user_id: &str, draft: &ListenEventDraft, include_meta: bool) -> serde_json::Value {
+    let mut row = json!({
+        "id": draft.id,
+        "user_id": user_id,
+        "video_id": draft.video_id,
+        "title": draft.title,
+        "artist": draft.artist,
+        "played_ms": draft.played_ms,
+        "listened_at": ms_to_rfc3339(draft.listened_at_ms),
+        "context_type": draft.context_type,
+        "context_id": draft.context_id,
+        "device_label": draft.device_label,
+    });
+    if include_meta {
+        let obj = row.as_object_mut().expect("row object");
+        obj.insert("device_id".into(), json!(draft.device_id));
+        obj.insert("artist_id".into(), json!(draft.artist_id));
+        obj.insert("album_id".into(), json!(draft.album_id));
+        obj.insert("album_title".into(), json!(draft.album_title));
+        obj.insert("thumbnail_url".into(), json!(draft.thumbnail_url));
+        obj.insert("context_name".into(), json!(draft.context_name));
+        obj.insert("is_video".into(), json!(draft.is_video));
+    }
+    row
+}
+
+fn is_unknown_column_error(body: &str) -> bool {
+    let lower = body.to_ascii_lowercase();
+    lower.contains("column")
+        && (lower.contains("does not exist")
+            || lower.contains("could not find")
+            || lower.contains("unknown")
+            || lower.contains("schema cache"))
 }
 
 fn headers(req: reqwest::RequestBuilder, config: &Config, access: &str) -> reqwest::RequestBuilder {
@@ -130,28 +193,42 @@ pub async fn insert_listen_event(
 ) -> anyhow::Result<()> {
     let user_id = jwt_sub(access).ok_or_else(|| anyhow::anyhow!("access token has no sub"))?;
     let url = format!("{}/rest/v1/listen_events", config.supabase_url);
-    let body = json!([{
-        "id": draft.id,
-        "user_id": user_id,
-        "video_id": draft.video_id,
-        "title": draft.title,
-        "artist": draft.artist,
-        "played_ms": draft.played_ms,
-        "listened_at": ms_to_rfc3339(draft.listened_at_ms),
-        "context_type": draft.context_type,
-        "context_id": draft.context_id,
-        "device_label": draft.device_label,
-    }]);
-    let res = headers(http.post(&url), config, access)
-        .header("Prefer", "resolution=ignore-duplicates,return=minimal")
-        .json(&body)
-        .send()
-        .await?;
-    let status = res.status();
+
+    async fn post_once(
+        http: &reqwest::Client,
+        config: &Config,
+        access: &str,
+        url: &str,
+        body: &serde_json::Value,
+    ) -> anyhow::Result<(reqwest::StatusCode, String)> {
+        let res = headers(http.post(url), config, access)
+            .header("Prefer", "resolution=ignore-duplicates,return=minimal")
+            .json(body)
+            .send()
+            .await?;
+        let status = res.status();
+        let text = res.text().await.unwrap_or_default();
+        Ok((status, text))
+    }
+
+    let body = json!([listen_event_row(&user_id, draft, true)]);
+    let (status, text) = post_once(http, config, access, &url, &body).await?;
     if status.is_success() || status.as_u16() == 409 {
         return Ok(());
     }
-    let text = res.text().await.unwrap_or_default();
+    if status.as_u16() == 400 && is_unknown_column_error(&text) {
+        log::warn!(
+            target: "MIMUSIC",
+            "listen_events unknown column; retrying once without new fields: {}",
+            text.chars().take(200).collect::<String>()
+        );
+        let legacy = json!([listen_event_row(&user_id, draft, false)]);
+        let (retry_status, retry_text) = post_once(http, config, access, &url, &legacy).await?;
+        if retry_status.is_success() || retry_status.as_u16() == 409 {
+            return Ok(());
+        }
+        anyhow::bail!("insert listen_events {retry_status}: {retry_text}");
+    }
     anyhow::bail!("insert listen_events {status}: {text}");
 }
 
@@ -216,30 +293,6 @@ pub async fn request_pause(
     Ok(serde_json::from_str(&text).unwrap_or(false))
 }
 
-pub async fn delete_old_events(
-    http: &reqwest::Client,
-    config: &Config,
-    access: &str,
-) -> anyhow::Result<()> {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0);
-    let cutoff = ms_to_rfc3339(now - 90 * 24 * 60 * 60 * 1000);
-    let url = format!(
-        "{}/rest/v1/listen_events?listened_at=lt.{}",
-        config.supabase_url,
-        cutoff.replace(':', "%3A")
-    );
-    let res = headers(http.delete(&url), config, access).send().await?;
-    if !res.status().is_success() {
-        let status = res.status();
-        let text = res.text().await.unwrap_or_default();
-        anyhow::bail!("delete old events {status}: {text}");
-    }
-    Ok(())
-}
-
 fn jwt_sub(access: &str) -> Option<String> {
     let payload = access.split('.').nth(1)?;
     let pad = (4 - payload.len() % 4) % 4;
@@ -262,5 +315,68 @@ mod tests {
         let payload = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(br#"{"sub":"abc-123"}"#);
         let token = format!("eh.{payload}.sig");
         assert_eq!(jwt_sub(&token).as_deref(), Some("abc-123"));
+    }
+
+    fn sample_draft() -> ListenEventDraft {
+        ListenEventDraft {
+            id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee".into(),
+            video_id: "N-6ZE_1avDo".into(),
+            title: "Boys Don't Cry".into(),
+            artist: "The Cure".into(),
+            played_ms: 30_500,
+            listened_at_ms: 1_765_692_517_000,
+            context_type: Some("playlist".into()),
+            context_id: Some("PL123".into()),
+            device_label: "desktop".into(),
+            device_id: Some("dev-stable-1".into()),
+            artist_id: Some("UCxxxx".into()),
+            album_id: Some("MPREb_abc".into()),
+            album_title: Some("Three Imaginary Boys".into()),
+            thumbnail_url: Some("https://i.ytimg.com/vi/N-6ZE_1avDo/maxresdefault.jpg".into()),
+            context_name: None,
+            is_video: false,
+        }
+    }
+
+    #[test]
+    fn row_with_meta_includes_new_columns() {
+        let row = listen_event_row("user-1", &sample_draft(), true);
+        for col in CLOUD_RECAPS_LISTEN_COLUMNS {
+            assert!(row.get(col).is_some(), "missing {col}");
+        }
+        assert_eq!(row["device_label"], "desktop");
+        assert_eq!(row["listened_at"], "2025-12-14T06:08:37.000Z");
+        assert_eq!(row["is_video"], false);
+        assert_eq!(row["device_id"], "dev-stable-1");
+    }
+
+    #[test]
+    fn legacy_row_omits_new_columns() {
+        let row = listen_event_row("user-1", &sample_draft(), false);
+        for col in CLOUD_RECAPS_LISTEN_COLUMNS {
+            assert!(row.get(col).is_none(), "legacy must omit {col}");
+        }
+        assert!(row.get("played_ms").is_some());
+        assert!(row.get("listened_at").is_some());
+    }
+
+    #[test]
+    fn old_outbox_event_deserializes_without_new_fields() {
+        let legacy = r#"{
+            "id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            "video_id": "AqbjY02-ya0",
+            "title": "Song",
+            "artist": "Artist",
+            "played_ms": 30000,
+            "listened_at_ms": 1765692517000,
+            "context_type": null,
+            "context_id": null,
+            "device_label": "desktop"
+        }"#;
+        let d: ListenEventDraft = serde_json::from_str(legacy).unwrap();
+        assert!(d.device_id.is_none());
+        assert!(d.artist_id.is_none());
+        assert!(!d.is_video);
+        assert_eq!(d.device_label, "desktop");
     }
 }

@@ -243,9 +243,10 @@ impl App {
         let presence_force = self.mimusic_session_gen != self.generation;
         self.mimusic_push_session();
         self.mimusic_push_presence(presence_force);
-        let mimusic_on = self.mimusic.as_ref().is_some_and(|c| c.signed_in());
+        // MIMUSIC listens use real play time (30 s), independent of scrobble 50 % / 4 min.
+        self.mimusic_sync_listens();
         let (lastfm, listenbrainz) = (self.lastfm_user.is_some(), self.listenbrainz_user.is_some());
-        if !lastfm && !listenbrainz && !mimusic_on {
+        if !lastfm && !listenbrainz {
             return;
         }
         // A song's music video picked on its switch is still that song.
@@ -261,8 +262,8 @@ impl App {
             // When it started, in real time.
             timestamp: now - (pos.as_secs_f64() / self.audio.status.speed() as f64) as i64,
         };
-        // Last.fm needs a primary artist; MIMUSIC-only can still record with artist_line.
-        if play.artist.is_empty() && (lastfm || listenbrainz) {
+        // Last.fm needs a primary artist.
+        if play.artist.is_empty() {
             return;
         }
         let listen = crate::listenbrainz::Listen {
@@ -279,9 +280,6 @@ impl App {
             // A play that starts past the mark (last session's song picked up, a long track
             // where it was left) was counted when it got there before.
             self.scrobble = Some((self.generation, due));
-            // Freeze context with this generation: by the time we scrobble, queue_source may
-            // already be the next song's playlist/album.
-            self.mimusic_listen_context = self.mimusic_play_context();
             if lastfm {
                 self.backend.spawn(crate::lastfm::now_playing(&http, &play));
             }
@@ -291,19 +289,12 @@ impl App {
             return;
         }
         if due && self.scrobble.is_some_and(|(_, done)| !done) {
-            let played = pos.as_millis().min(dur.as_millis()) as i32;
-            let video_id = t.id.clone();
-            let title = t.title.clone();
-            let artist = t.artist_line();
             self.scrobble = Some((self.generation, true));
             if lastfm {
                 self.backend.spawn(crate::lastfm::scrobble(&http, play));
             }
             if listenbrainz {
                 self.backend.spawn(crate::listenbrainz::listen(&http, listen));
-            }
-            if mimusic_on {
-                self.mimusic_record_listen(video_id, title, artist, played);
             }
         }
     }
@@ -513,13 +504,40 @@ impl App {
         });
     }
 
-    /// Playlist/album the queue was started from, for MIMUSIC last_session / listen_events.
+    /// Playlist/album the queue was started from, for MIMUSIC last_session / presence.
     fn mimusic_play_context(&self) -> (Option<String>, Option<String>) {
         match self.queue_source.as_ref().filter(|_| !self.queue.plays_elsewhere()) {
             Some(crate::model::Target::Playlist(id)) => (Some("playlist".into()), Some(id.clone())),
             Some(crate::model::Target::Album(id)) => (Some("album".into()), Some(id.clone())),
             _ => (None, None),
         }
+    }
+
+    /// Playlist-only context for listen_events (album / radio / etc. → null).
+    fn mimusic_listen_playlist_context(&self) -> (Option<String>, Option<String>, Option<String>) {
+        match self.queue_source.as_ref().filter(|_| !self.queue.plays_elsewhere()) {
+            Some(crate::model::Target::Playlist(id)) => (Some("playlist".into()), Some(id.clone()), None),
+            _ => (None, None, None),
+        }
+    }
+
+    /// Accumulate real play time; upload one listen_event per generation at 30 s.
+    fn mimusic_sync_listens(&mut self) {
+        if !self.mimusic.as_ref().is_some_and(|c| c.signed_in()) {
+            return;
+        }
+        let now_ms = crate::mimusic_cloud::client_now_ms();
+        let play_gen = self.generation;
+        if self.mimusic_listen_gen != play_gen {
+            self.mimusic_listen_gen = play_gen;
+            let (ct, cid, cname) = self.mimusic_listen_playlist_context();
+            self.mimusic_listen_context = (ct, cid);
+            self.mimusic_listen_context_name = cname;
+        }
+        let ready = self.mimusic_listen_play.tick(play_gen, self.playing(), self.buffering, now_ms);
+        let Some((played_ms, listened_at_ms)) = ready else { return };
+        let Some(t) = self.heard_song().cloned() else { return };
+        self.mimusic_record_listen(&t, played_ms, listened_at_ms);
     }
 
     /// Fase 1: push last_session on track change and about every 20s while playing.
@@ -555,23 +573,36 @@ impl App {
         });
     }
 
-    fn mimusic_record_listen(&mut self, video_id: String, title: String, artist: String, played_ms: i32) {
+    fn mimusic_record_listen(&mut self, t: &crate::model::Track, played_ms: i32, listened_at_ms: i64) {
         let Some(cloud) = self.mimusic.clone().filter(|c| c.signed_in()) else { return };
         let played_ms = played_ms.max(0);
-        if played_ms < 30_000 {
+        if played_ms < crate::mimusic_cloud::LISTEN_THRESHOLD_MS as i32 {
             return;
         }
         let (context_type, context_id) = self.mimusic_listen_context.clone();
+        let context_name = self.mimusic_listen_context_name.clone();
+        let thumbnail_url = t
+            .thumbs
+            .iter()
+            .max_by_key(|th| th.width.saturating_mul(th.height))
+            .map(|th| th.url.clone());
         let draft = crate::mimusic_cloud::ListenEventDraft {
             id: uuid::Uuid::new_v4().to_string(),
-            video_id,
-            title,
-            artist,
+            video_id: t.id.clone(),
+            title: t.title.clone(),
+            artist: t.artist_line(),
             played_ms,
-            listened_at_ms: crate::mimusic_cloud::client_now_ms(),
+            listened_at_ms,
             context_type,
             context_id,
             device_label: "desktop".into(),
+            device_id: Some(cloud.device_id().to_owned()),
+            artist_id: t.first_artist_id().map(str::to_owned),
+            album_id: t.album.as_ref().and_then(|a| a.id.clone()),
+            album_title: t.album.as_ref().map(|a| a.name.clone()).filter(|s| !s.is_empty()),
+            thumbnail_url,
+            context_name,
+            is_video: t.has_video(),
         };
         self.backend.spawn(async move {
             let _ = cloud.enqueue_or_send_event(draft).await;

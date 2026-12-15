@@ -5,6 +5,7 @@
 
 mod auth;
 mod client;
+mod listen_play;
 mod outbox;
 mod realtime;
 
@@ -13,6 +14,7 @@ pub use client::{
     DevicePresence, LastSession, ListenEventDraft, PresenceDraft, fetch_device_presence, fetch_last_session,
     insert_listen_event, request_pause, upsert_device_presence, upsert_last_session,
 };
+pub use listen_play::{LISTEN_THRESHOLD_MS, ListenPlayAccumulator};
 pub use outbox::{Outbox, PendingSession};
 pub use realtime::PresenceSink;
 
@@ -224,9 +226,6 @@ impl Cloud {
             ob.events = kept;
         }
         self.persist_outbox();
-
-        // Best-effort retention (client backup)
-        let _ = client::delete_old_events(&self.http, &self.config, &access).await;
         Ok(())
     }
 

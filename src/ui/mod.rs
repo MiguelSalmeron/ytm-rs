@@ -517,8 +517,14 @@ pub struct App {
     mimusic_session_gen: u64,
     /// App time (s) of last MIMUSIC last_session network push.
     mimusic_session_pushed_at: f64,
-    /// Playlist/album context frozen when the current play generation started (for listen_events).
+    /// Playlist context frozen when the current play generation started (for listen_events).
     mimusic_listen_context: (Option<String>, Option<String>),
+    /// Optional playlist display name for listen_events `context_name` (often unknown → null).
+    mimusic_listen_context_name: Option<String>,
+    /// Real play-time accumulator for MIMUSIC listen_events (30 s), not scrobble rules.
+    mimusic_listen_play: crate::mimusic_cloud::ListenPlayAccumulator,
+    /// Generation whose playlist context was frozen into `mimusic_listen_context`.
+    mimusic_listen_gen: u64,
     /// Live presence card for another device (spec: MIMUSIC presencia en vivo).
     mimusic_presence_card: Option<crate::mimusic_cloud::DevicePresence>,
     /// Toast shows Listen here / Continue here / Dismiss for presence.
@@ -1255,6 +1261,9 @@ impl App {
             mimusic_session_gen: 0,
             mimusic_session_pushed_at: 0.0,
             mimusic_listen_context: (None, None),
+            mimusic_listen_context_name: None,
+            mimusic_listen_play: Default::default(),
+            mimusic_listen_gen: u64::MAX,
             mimusic_presence_card: None,
             mimusic_presence_active: false,
             mimusic_presence_dismissed: Default::default(),
