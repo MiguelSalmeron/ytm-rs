@@ -354,8 +354,7 @@ impl Cloud {
         };
         let access = self.ensure_fresh_token(access).await.map_err(|e| StatsLoadError::Failed(short_stats_err(&e)))?;
         let (tz, today) = crate::stats::local_today();
-        let locale = crate::i18n::current();
-        let Some((from, to)) = crate::stats::period_dates(query.period, today, crate::stats::week_start(&locale)) else {
+        let Some((from, to)) = crate::stats::period_dates(query.period, today) else {
             return Err(StatsLoadError::Failed("couldn't build the date range".into()));
         };
         let exclude = query.exclude_videos;

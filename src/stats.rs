@@ -32,27 +32,18 @@ pub enum DeviceFilter {
     Laptop,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WeekStart {
-    Monday,
-    Sunday,
-    Saturday,
-}
-
-/// First day of the week for the app's locales (CLDR-style, not the OS region).
-pub fn week_start(locale: &str) -> WeekStart {
-    match locale {
-        "ar" => WeekStart::Saturday,
-        "en-US" | "pt-BR" | "ja-JP" | "ko-KR" | "zh-TW" | "he-IL" | "th-TH" => WeekStart::Sunday,
-        _ => WeekStart::Monday,
-    }
-}
-
 /// Inclusive `from` and exclusive `to`, both `YYYY-MM-DD` in the civil calendar of `today`.
-pub fn period_dates(period: Period, today: Date, start: WeekStart) -> Option<(String, String)> {
+///
+/// The week is Android's `TemporalAdjusters.previousOrSame` plus seven days
+/// (`RecapPeriods.weekOf`, `statToPeriod`, `StatsScreen`). Those call
+/// `WeekFields.of(Locale.getDefault()).firstDayOfWeek`, so a Spanish phone and an
+/// English laptop would not share a window. `MimusicTime` does not pick the weekday.
+/// This pins Monday, the first day that `WeekFields` gives `es`, and ignores the app
+/// language, so Cel and Laptop send the same `p_from` / `p_to`.
+pub fn period_dates(period: Period, today: Date) -> Option<(String, String)> {
     let (from, to) = match period {
         Period::Week => {
-            let back = days_after_week_start(today.weekday(), start);
+            let back = days_since_monday(today.weekday());
             let from = today.checked_sub(i64::from(back).days()).ok()?;
             (from, from.checked_add(7.days()).ok()?)
         }
@@ -174,8 +165,7 @@ pub fn top_by_device_params(kind: &str, dates: Dates<'_>, limit: i64, offset: i6
     body
 }
 
-/// Stored `device_label` → the three buckets the page draws.
-/// Listen rows use `phone` / `desktop` / `tv`. Older presence-style labels are accepted too.
+/// Stored `device_label` after `normalize_device_label`: only `phone`, `desktop`, `tv`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DeviceBucket {
     Phone,
@@ -184,9 +174,9 @@ pub enum DeviceBucket {
 }
 
 pub fn device_bucket(label: &str) -> Option<DeviceBucket> {
-    match label.trim().to_ascii_lowercase().as_str() {
-        "phone" | "cel" | "celular" => Some(DeviceBucket::Phone),
-        "desktop" | "laptop" => Some(DeviceBucket::Laptop),
+    match label {
+        "phone" => Some(DeviceBucket::Phone),
+        "desktop" => Some(DeviceBucket::Laptop),
         "tv" => Some(DeviceBucket::Tv),
         _ => None,
     }
@@ -348,14 +338,9 @@ fn ymd(date: Date) -> String {
     format!("{:04}-{:02}-{:02}", date.year(), date.month(), date.day())
 }
 
-fn days_after_week_start(weekday: Weekday, start: WeekStart) -> i16 {
-    let mon0 = (weekday as i16) - 1;
-    let origin = match start {
-        WeekStart::Monday => 0,
-        WeekStart::Sunday => 6,
-        WeekStart::Saturday => 5,
-    };
-    (mon0 - origin).rem_euclid(7)
+/// Days back to Monday, matching `previousOrSame(DayOfWeek.MONDAY)` (Monday stays).
+fn days_since_monday(weekday: Weekday) -> i16 {
+    (weekday as i16) - 1
 }
 
 #[cfg(test)]
@@ -369,18 +354,24 @@ mod tests {
     #[test]
     fn periods_are_local_half_open_dates() {
         let today = date(2026, 12, 15);
-        assert_eq!(period_dates(Period::Week, today, WeekStart::Monday).unwrap(), ("2026-12-14".into(), "2026-12-21".into()));
-        assert_eq!(period_dates(Period::Week, today, WeekStart::Sunday).unwrap(), ("2026-12-13".into(), "2026-12-20".into()));
-        assert_eq!(period_dates(Period::Month, today, WeekStart::Monday).unwrap(), ("2026-12-01".into(), "2027-01-01".into()));
-        assert_eq!(period_dates(Period::Half, today, WeekStart::Monday).unwrap(), ("2026-07-01".into(), "2027-01-01".into()));
-        assert_eq!(period_dates(Period::Half, date(2026, 3, 1), WeekStart::Monday).unwrap(), ("2026-01-01".into(), "2026-07-01".into()));
-        assert_eq!(period_dates(Period::Year, today, WeekStart::Monday).unwrap(), ("2026-01-01".into(), "2027-01-01".into()));
-        // 2026-03-01 is a Sunday.
-        assert_eq!(period_dates(Period::Week, date(2026, 3, 1), WeekStart::Sunday).unwrap(), ("2026-03-01".into(), "2026-03-08".into()));
-        assert_eq!(period_dates(Period::Week, date(2026, 3, 1), WeekStart::Monday).unwrap(), ("2026-02-23".into(), "2026-03-02".into()));
-        assert_eq!(week_start("en-US"), WeekStart::Sunday);
-        assert_eq!(week_start("es-ES"), WeekStart::Monday);
-        assert_eq!(week_start("ar"), WeekStart::Saturday);
+        assert_eq!(period_dates(Period::Week, today).unwrap(), ("2026-12-14".into(), "2026-12-21".into()));
+        assert_eq!(period_dates(Period::Month, today).unwrap(), ("2026-12-01".into(), "2027-01-01".into()));
+        assert_eq!(period_dates(Period::Half, today).unwrap(), ("2026-07-01".into(), "2027-01-01".into()));
+        assert_eq!(period_dates(Period::Half, date(2026, 3, 1)).unwrap(), ("2026-01-01".into(), "2026-07-01".into()));
+        assert_eq!(period_dates(Period::Year, today).unwrap(), ("2026-01-01".into(), "2027-01-01".into()));
+    }
+
+    /// Same window Android's `RecapPeriodTest.weekStartFollowsFirstDayOfWeekOfLocale` gets for
+    /// `es-ES`, and the same window on a Monday. No locale argument: Cel and Laptop match.
+    #[test]
+    fn this_week_starts_monday_like_the_phone() {
+        // 2026-10-25 is a Sunday. es-ES weekOf → 2026-10-19 inclusive, 2026-10-26 exclusive.
+        assert_eq!(period_dates(Period::Week, date(2026, 10, 25)).unwrap(), ("2026-10-19".into(), "2026-10-26".into()));
+        assert_eq!(period_dates(Period::Week, date(2026, 10, 19)).unwrap(), ("2026-10-19".into(), "2026-10-26".into()));
+        // 2026-12-14 is a Monday; 2026-12-13 is the Sunday before.
+        assert_eq!(period_dates(Period::Week, date(2026, 12, 14)).unwrap(), ("2026-12-14".into(), "2026-12-21".into()));
+        assert_eq!(period_dates(Period::Week, date(2026, 12, 13)).unwrap(), ("2026-12-07".into(), "2026-12-14".into()));
+        assert_eq!(period_dates(Period::Week, date(2026, 3, 1)).unwrap(), ("2026-02-23".into(), "2026-03-02".into()));
     }
 
     #[test]
@@ -415,7 +406,7 @@ mod tests {
                 "unique_albums": 1,
                 "by_device": [
                     {"device": "phone", "ms": 2400000, "plays": 6},
-                    {"device": "Laptop", "ms": 900000, "plays": 3},
+                    {"device": "desktop", "ms": 900000, "plays": 3},
                     {"device": "tv", "ms": 300000, "plays": 1}
                 ],
                 "daily": [{"day": "2026-12-14", "ms": 1200000}]
@@ -464,20 +455,24 @@ mod tests {
 
         let items = parse_top(
             r#"[
-                {"key":"a","title":"A","play_ms":150,"devices":{"phone":100,"Cel":20,"desktop":50}},
-                {"key":"b","title":"B","play_ms":80,"devices":{"Laptop":80}},
-                {"key":"c","title":"C","play_ms":40,"devices":{"tv":40}}
+                {"key":"a","title":"A","play_ms":150,"devices":{"phone":100,"cel":20,"desktop":50}},
+                {"key":"b","title":"B","play_ms":80,"devices":{"desktop":80,"laptop":10}},
+                {"key":"c","title":"C","play_ms":40,"devices":{"tv":40,"celular":15}}
             ]"#,
         )
         .unwrap();
         let phones = filter_top(&items, DeviceFilter::Phone);
         assert_eq!(phones.len(), 1);
         assert_eq!(phones[0].key, "a");
-        assert_eq!(phones[0].play_ms, 120);
+        assert_eq!(phones[0].play_ms, 100);
         let laptops = filter_top(&items, DeviceFilter::Laptop);
         assert_eq!(laptops.iter().map(|i| i.key.as_str()).collect::<Vec<_>>(), vec!["b", "a"]);
         assert_eq!(laptops[0].play_ms, 80);
         assert_eq!(laptops[1].play_ms, 50);
+        assert_eq!(device_bucket("cel"), None);
+        assert_eq!(device_bucket("celular"), None);
+        assert_eq!(device_bucket("laptop"), None);
+        assert_eq!(device_bucket("Laptop"), None);
         assert_eq!(filter_top(&items, DeviceFilter::All).len(), 3);
         assert!(is_empty(&parse_summary(r#"{"total_ms":0,"unique_songs":0,"by_device":[]}"#).unwrap()));
     }
