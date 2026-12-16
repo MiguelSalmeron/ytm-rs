@@ -41,6 +41,11 @@ pub enum DeviceFilter {
 /// This pins Monday, the first day that `WeekFields` gives `es`, and ignores the app
 /// language, so Cel and Laptop send the same `p_from` / `p_to`.
 pub fn period_dates(period: Period, today: Date) -> Option<(String, String)> {
+    let (from, to) = period_window(period, today)?;
+    Some((ymd(from), ymd(to)))
+}
+
+pub fn period_window(period: Period, today: Date) -> Option<(Date, Date)> {
     let (from, to) = match period {
         Period::Week => {
             let back = days_since_monday(today.weekday());
@@ -61,7 +66,7 @@ pub fn period_dates(period: Period, today: Date) -> Option<(String, String)> {
             (from, from.checked_add(1.years()).ok()?)
         }
     };
-    Some((ymd(from), ymd(to)))
+    Some((from, to))
 }
 
 /// IANA name and today's civil date in that zone. `UTC` when the zone has no name.

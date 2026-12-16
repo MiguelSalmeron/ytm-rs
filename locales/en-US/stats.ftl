@@ -19,3 +19,20 @@ stats-retry = Try again
 stats-top-songs = Top songs
 stats-top-artists = Top artists
 stats-top-empty = Nothing here
+
+recaps-hub = Recaps
+recaps-empty = Your first recap arrives on Monday
+recaps-wrapped = Wrapped
+recaps-open = Open
+recaps-close = Close
+recaps-next = Next
+recaps-back = Back
+recaps-auto = Auto-advance
+recaps-demo = Preview · Sample data
+recaps-first = Jan–Jun
+recaps-second = Jul–Dec
+
+recaps-export = Save PNG
+recaps-licenses = Wrapped fonts · SIL Open Font License
+recaps-export-failed = Could not save PNG
+recaps-saving = Saving…

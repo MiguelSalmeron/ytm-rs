@@ -58,6 +58,7 @@ mod remote;
 mod shader;
 mod sponsorblock;
 mod stats;
+mod recaps;
 mod stream;
 mod mimusic_cloud;
 mod theme;

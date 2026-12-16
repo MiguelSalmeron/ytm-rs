@@ -4,6 +4,7 @@
 //! with Google ID tokens / access tokens.
 
 mod auth;
+mod recaps;
 mod client;
 mod context;
 mod listen_play;

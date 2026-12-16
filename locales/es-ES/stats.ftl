@@ -19,3 +19,20 @@ stats-retry = Reintentar
 stats-top-songs = Top canciones
 stats-top-artists = Top artistas
 stats-top-empty = Nada por acá
+
+recaps-hub = Recaps
+recaps-empty = Tu primer recap llega el lunes
+recaps-wrapped = Wrapped
+recaps-open = Abrir
+recaps-close = Cerrar
+recaps-next = Siguiente
+recaps-back = Atrás
+recaps-auto = Avance automático
+recaps-demo = Vista previa · Datos de ejemplo
+recaps-first = Ene–Jun
+recaps-second = Jul–Dic
+
+recaps-export = Guardar PNG
+recaps-licenses = Fuentes de Wrapped · SIL Open Font License
+recaps-export-failed = No se pudo guardar el PNG
+recaps-saving = Guardando…
