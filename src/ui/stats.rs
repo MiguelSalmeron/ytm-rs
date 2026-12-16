@@ -99,11 +99,26 @@ impl App {
 }
 
 pub(super) fn page(app: &mut App, ui: &mut Ui) {
+    super::pages::page_title(ui, crate::tr!("nav-stats"));
+    ui.horizontal(|ui| {
+        if chip(ui, crate::tr!("nav-stats"), !app.recaps.active).clicked() && app.recaps.active {
+            app.recaps = super::recaps::Hub::default();
+            app.stats_load();
+        }
+        if chip(ui, crate::tr!("recaps-hub"), app.recaps.active).clicked() && !app.recaps.active {
+            app.recaps.active = true;
+            super::recaps::load(app);
+        }
+    });
+    ui.add_space(12.0);
+    if app.recaps.active {
+        super::recaps::page(app, ui);
+        return;
+    }
     app.stats_poll();
     if matches!(app.stats.state.kind(), ViewKind::Idle | ViewKind::SignedOut) && app.mimusic.as_ref().is_some_and(|c| c.signed_in()) {
         app.stats_load();
     }
-    super::pages::page_title(ui, crate::tr!("nav-stats"));
     ui.add_space(8.0);
     period_row(app, ui);
     ui.add_space(8.0);

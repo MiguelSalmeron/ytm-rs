@@ -43,6 +43,7 @@ mod settings_file;
 mod seek_wheel;
 mod shell;
 mod stats;
+mod recaps;
 mod shuffle;
 mod titlebar;
 mod volume_wheel;
@@ -510,6 +511,7 @@ pub struct App {
     mimusic: Option<std::sync::Arc<crate::mimusic_cloud::Cloud>>,
     /// Listening stats page (`Page::Stats`).
     stats: stats::Model,
+    recaps: recaps::Hub,
     mimusic_url: String,
     mimusic_anon: String,
     mimusic_google_client: String,
@@ -1263,6 +1265,7 @@ impl App {
         let mut app = Self {
             mimusic: crate::mimusic_cloud::Cloud::load(backend.data_dir()),
             stats: stats::Model::default(),
+            recaps: recaps::Hub::default(),
             mimusic_url: String::new(),
             mimusic_anon: String::new(),
             mimusic_google_client: String::new(),
@@ -1701,6 +1704,10 @@ impl App {
             Ok("settings") => app.go(Page::Settings),
             Ok("transfer") => app.go(Page::Transfer),
             Ok("jam") => app.go(Page::Jam),
+            Ok("recaps") => {
+                app.recaps.active = true;
+                app.go(Page::Stats);
+            }
             Ok("stats") => app.go(Page::Stats),
             Ok(p) if p.starts_with("album:") => app.go(Page::Album(p[6..].to_owned())),
             Ok(p) if p.starts_with("mood:") => app.go(Page::Mood(p[5..].to_owned())),
@@ -1979,7 +1986,11 @@ impl App {
             }
         }
         if matches!(self.page, Page::Stats) {
-            self.stats_load();
+            if self.recaps.active {
+                recaps::load(self);
+            } else {
+                self.stats_load();
+            }
         }
     }
 
@@ -2608,6 +2619,10 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         // Linux: links asked for this frame are opened with the session's own environment (see `open`).
         let _links = crate::open::DrainLinks(ctx.clone());
+        if recaps::overlay(self, ui) {
+            dev_screenshot(&ctx, ctx.input(|i| i.time));
+            return;
+        }
         self.shortcuts(&ctx);
         // Full screen is now playing's: whatever closes it (L, a link to a page, the queue
         // emptied under it) leaves full screen too, or the window would stay full screen

@@ -228,6 +228,6 @@ mod tests {
         assert!(first.is_some());
         assert!(a.tick(5, true, false, at(base, 60_000), 60_000).is_none());
         assert!(play_for(&mut a, 5, base, 0, 60_000, 40).is_none());
-        assert_eq!(a.uploaded(), true);
+        assert!(a.uploaded());
     }
 }
