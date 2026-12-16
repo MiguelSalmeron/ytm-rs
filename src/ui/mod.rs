@@ -1075,6 +1075,12 @@ pub struct App {
     proxy_test: Arc<std::sync::Mutex<ProxyTest>>,
     /// Close and start again (the proxy changed).
     restart_app: bool,
+    /// Rolling desktop beta (`desktop-beta-latest`).
+    desktop_beta: Option<crate::desktop_beta::Updater>,
+    /// Unix ms of the last finished beta check, so the next one waits 12 hours.
+    beta_checked_ms: Option<u64>,
+    /// Close and start the binary the beta updater just put in place.
+    restart_beta: bool,
     /// The media controls' cover as a local file (video id, `file://` path), fetched
     /// through the proxy: Windows would otherwise download the URL itself, directly.
     media_cover: Arc<std::sync::Mutex<Option<(String, String)>>>,
@@ -1499,6 +1505,9 @@ impl App {
             proxy_error: None,
             proxy_test: Default::default(),
             restart_app: false,
+            desktop_beta: None,
+            beta_checked_ms: get("desktop_beta_checked_ms").and_then(|s| s.parse().ok()),
+            restart_beta: false,
             media_cover: Default::default(),
             radio_pending: None,
             radio_asks: 0,
@@ -2501,6 +2510,7 @@ impl eframe::App for App {
         self.sync_scrobbles();
         self.sync_server_queue(refocused, now);
         self.tick_updates(ctx, now);
+        self.tick_desktop_beta(ctx, now);
         let np = widgets::NowPlaying {
             song: self.playing_song(),
             // Autoplay moved on from it, say: its play button starts it again.
@@ -3108,6 +3118,9 @@ impl eframe::App for App {
         storage.set_string("language", self.language.clone().unwrap_or_default());
         storage.set_string("auto_update", b(self.auto_update));
         storage.set_string("update_channel", if self.update_nightly { "nightly" } else { "stable" }.to_owned());
+        if let Some(ms) = self.beta_checked_ms {
+            storage.set_string("desktop_beta_checked_ms", ms.to_string());
+        }
         // eframe has just saved the window's geometry. Minimized or in the tray that's
         // 0×0 at -32000, which would reopen as a speck: keep the last real one instead.
         if self.window_hidden {
@@ -3228,6 +3241,12 @@ impl eframe::App for App {
         if let (Some(bg), Some(gl)) = (&self.bg, gl) {
             bg.destroy(gl);
             crate::shader::destroy_glass(gl);
+        }
+        // The beta binary is already in place: start that file, and don't also run
+        // the packaged updater's installer over it.
+        if self.restart_beta {
+            relaunch();
+            return;
         }
         // A downloaded update installs as the app closes (and relaunches it when the
         // user asked to restart).

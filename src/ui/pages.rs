@@ -4274,12 +4274,79 @@ fn settings_connections(app: &mut App, ui: &mut Ui) {
     app.remote_enabled = remote_enabled;
 }
 
+/// Settings › Updates › the rolling desktop beta (`desktop-beta-latest`).
+fn settings_beta(app: &mut App, ui: &mut Ui) {
+    use crate::desktop_beta::BetaState;
+    let updater = app.desktop_beta(ui.ctx());
+    let state = updater.state();
+    let version = crate::update::build_version();
+    let sha = crate::desktop_beta::short_sha(crate::desktop_beta::git_sha());
+    let line = tr!("settings-beta-version", version = version.as_str(), sha = sha);
+    let status = match &state {
+        BetaState::Idle => None,
+        BetaState::Local => Some(tr!("settings-beta-local").to_owned()),
+        BetaState::Checking => Some(tr!("settings-beta-checking").to_owned()),
+        BetaState::UpToDate => Some(tr!("settings-beta-up-to-date").to_owned()),
+        BetaState::Available(_) => Some(tr!("settings-beta-available").to_owned()),
+        BetaState::Downloading { percent } => {
+            let percent = percent.to_string();
+            Some(tr!("settings-beta-downloading", percent = percent.as_str()))
+        }
+        BetaState::Ready => Some(tr!("settings-beta-ready").to_owned()),
+        BetaState::Error { message, .. } => Some(tr!("settings-beta-error", error = message.as_str())),
+    };
+    let desc = match &status {
+        Some(status) => format!("{line}\n{status}"),
+        None => line,
+    };
+    let mut click = None;
+    setting_row(ui, tr!("settings-beta-check"), Some(&desc), |ui| match &state {
+        BetaState::Checking | BetaState::Downloading { .. } => widgets::loader(ui),
+        BetaState::Ready => {
+            if pill(ui, tr!("settings-beta-restart"), None, true).clicked() {
+                click = Some(BetaClick::Restart);
+            }
+        }
+        BetaState::Available(_) | BetaState::Error { release: Some(_), .. } if !crate::desktop_beta::can_replace() => {
+            if pill(ui, tr!("settings-download"), Some(icon::SPARKLES), true).clicked() {
+                click = Some(BetaClick::Open);
+            }
+        }
+        BetaState::Available(_) | BetaState::Error { release: Some(_), .. } => {
+            if pill(ui, tr!("settings-download"), Some(icon::SPARKLES), true).clicked() {
+                click = Some(BetaClick::Download);
+            }
+        }
+        _ => {
+            if pill(ui, tr!("settings-check-now"), None, false).clicked() {
+                click = Some(BetaClick::Check);
+            }
+        }
+    });
+    match click {
+        Some(BetaClick::Check) => updater.check(false),
+        Some(BetaClick::Download) => updater.download(),
+        Some(BetaClick::Open) => ui.ctx().open_url(egui::OpenUrl::new_tab(crate::desktop_beta::RELEASE_PAGE)),
+        Some(BetaClick::Restart) => app.restart_beta(ui.ctx()),
+        None => {}
+    }
+}
+
+enum BetaClick {
+    Check,
+    Download,
+    Open,
+    Restart,
+}
+
 /// Settings › Updates.
 fn settings_updates(app: &mut App, ui: &mut Ui) {
     let state = app.updater.as_ref().map(|u| u.state());
     let installed = super::updatable();
     let (mut check, mut restart, mut channel) = (false, false, None);
     settings_section(ui, tr!("settings-updates"), None, None, |ui| {
+        settings_beta(app, ui);
+        divider(ui);
         use crate::update::State;
         let status = if !installed {
             tr!("settings-updates-dev-build").to_owned()

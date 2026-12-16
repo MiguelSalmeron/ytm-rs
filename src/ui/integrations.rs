@@ -750,6 +750,55 @@ impl App {
         self.quit(ctx);
     }
 
+    /// The rolling desktop-beta updater. Created on the first tick or the first
+    /// time Settings asks, so its repaint hook has a context.
+    pub(super) fn desktop_beta(&mut self, ctx: &egui::Context) -> crate::desktop_beta::Updater {
+        if self.desktop_beta.is_none() {
+            let c = ctx.clone();
+            self.desktop_beta = Some(crate::desktop_beta::Updater::new(move || c.request_repaint()));
+        }
+        self.desktop_beta.clone().expect("inserted above")
+    }
+
+    /// The new binary is already the file on disk. Close and start it.
+    pub(super) fn restart_beta(&mut self, ctx: &egui::Context) {
+        self.restart_beta = true;
+        self.quit(ctx);
+    }
+
+    /// Check `desktop-beta-latest` shortly after launch, then every 12 hours.
+    /// The request runs off the UI thread. A local build does not call GitHub.
+    pub(super) fn tick_desktop_beta(&mut self, ctx: &egui::Context, now: f64) {
+        use crate::desktop_beta::{BetaState, CHECK_INTERVAL_MS};
+        let updater = self.desktop_beta(ctx);
+        if let Some(ms) = updater.take_finished_ms() {
+            self.beta_checked_ms = Some(ms);
+        }
+        if updater.take_toast()
+            && let BetaState::Available(release) = updater.state()
+        {
+            let sha = crate::desktop_beta::short_sha(&release.commit_sha).to_owned();
+            self.toast(crate::tr!("settings-beta-toast", sha = sha.as_str()));
+        }
+        if crate::desktop_beta::local_build(crate::desktop_beta::git_sha()) || std::env::var_os("YTM_BACKGROUND").is_some() {
+            return;
+        }
+        let busy = matches!(updater.state(), BetaState::Checking | BetaState::Downloading { .. } | BetaState::Ready | BetaState::Available(_));
+        if busy {
+            return;
+        }
+        let now_ms = crate::unix_ms();
+        let due = self.beta_checked_ms.is_none_or(|t| now_ms.saturating_sub(t) >= CHECK_INTERVAL_MS);
+        if due && now >= 8.0 {
+            updater.check(true);
+        } else if due {
+            ctx.request_repaint_after(Duration::from_secs_f64((8.0 - now).max(0.2)));
+        } else if let Some(checked) = self.beta_checked_ms {
+            let wait = CHECK_INTERVAL_MS.saturating_sub(now_ms.saturating_sub(checked));
+            ctx.request_repaint_after(Duration::from_millis(wait.saturating_add(500)));
+        }
+    }
+
     /// Settings › General › Open when you sign in. The system's entry is written again
     /// for every choice but Off, so it starts this copy; how it opens is read at launch.
     pub(super) fn set_autostart(&mut self, start: crate::autostart::Start) {

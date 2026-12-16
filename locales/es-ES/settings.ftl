@@ -577,6 +577,18 @@ settings-another-copy-arch = el paquete de Arch
 settings-another-copy-rpm = el .rpm
 settings-whats-new = Novedades
 settings-whats-new-in = Novedades en { $version }
+# Rolling desktop beta (tag desktop-beta-latest).
+settings-beta-check = Buscar actualización
+settings-beta-version = { $version } · { $sha }
+settings-beta-checking = Buscando…
+settings-beta-up-to-date = Al día
+settings-beta-available = Disponible
+settings-beta-downloading = Descargando { $percent }%
+settings-beta-ready = Listo para reiniciar
+settings-beta-error = Error: { $error }
+settings-beta-local = build local, no se compara
+settings-beta-restart = Reiniciar ahora
+settings-beta-toast = Hay una actualización ({ $sha })
 
 ## About
 

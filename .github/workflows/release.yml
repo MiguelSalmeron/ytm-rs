@@ -10,6 +10,9 @@ name: Release
 # release, the one copies before 2.0.3 read, unless the repository variable
 # HOLD_LATEST is set: then 2.0.3 stays it, to bring 2.0.2 back to 0.x.
 #
+# The rolling desktop beta (tag desktop-beta-latest, one Linux x86_64 binary) is not
+# built here. Pushing to main publishes it from .github/workflows/desktop-beta.yml.
+#
 # Nightly: at 11:47 PM Central, if main has changes to the app (its code, assets, build
 # or packaging) that no release or nightly was built from, the same
 # files are built from it as version <version>-nightly.<date>, named after the version it

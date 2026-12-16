@@ -89,6 +89,8 @@ plist = "1.10.4"
 realfft = "3.5"
 crc32fast = "1.5.2"
 uuid = { version = "1.27", features = ["v4"] }
+# Rolling desktop beta: replace the running executable after the SHA-256 check (desktop_beta.rs).
+self-replace = "1.5.1"
 
 [target.'cfg(windows)'.dependencies]
 # Windows Credential Manager, for the Google and Spotify sign-ins.

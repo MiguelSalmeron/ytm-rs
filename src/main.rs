@@ -21,6 +21,7 @@ mod bidi;
 mod cache;
 mod canvas;
 mod deeplink;
+mod desktop_beta;
 mod destination;
 mod discord;
 #[cfg(target_os = "macos")]

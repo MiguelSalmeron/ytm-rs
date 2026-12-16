@@ -1,6 +1,7 @@
 // Embed the app icon into the Windows executable (Explorer, taskbar, shortcuts).
 fn main() {
     println!("cargo:rerun-if-changed=assets/icon/icon.ico");
+    stamp_build();
     theme_covers();
     theme_presets();
     locales();
@@ -34,6 +35,30 @@ const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?
   </application>
 </assembly>
 "#;
+
+// GIT_SHA and BUILD_TIME_MS, for the rolling desktop beta (src/desktop_beta.rs).
+// Only a CI build stamps them. GitHub Actions sets CI=true; a local build stays
+// "dev" and 0 even if those variables happen to be set, so the updater does not
+// compare a development binary with the published one.
+fn stamp_build() {
+    println!("cargo:rerun-if-env-changed=CI");
+    println!("cargo:rerun-if-env-changed=GIT_SHA");
+    println!("cargo:rerun-if-env-changed=BUILD_TIME_MS");
+    let ci = std::env::var("CI").is_ok_and(|v| {
+        let v = v.trim();
+        v == "true" || v == "1"
+    });
+    let (sha, ms) = if ci {
+        let raw = std::env::var("GIT_SHA").ok().map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
+        let sha = raw.filter(|s| s == "dev" || (s.len() >= 7 && s.len() <= 40 && s.chars().all(|c| c.is_ascii_hexdigit()))).unwrap_or_else(|| "dev".to_owned());
+        let ms = std::env::var("BUILD_TIME_MS").ok().and_then(|s| s.trim().parse::<u64>().ok()).unwrap_or(0);
+        (sha, ms)
+    } else {
+        ("dev".to_owned(), 0)
+    };
+    println!("cargo:rustc-env=GIT_SHA={sha}");
+    println!("cargo:rustc-env=BUILD_TIME_MS={ms}");
+}
 
 // The Last.fm API key and secret, from YTM_LASTFM_API_KEY and YTM_LASTFM_API_SECRET
 // (GitHub secrets in release builds). They're XORed with random bytes made for this
