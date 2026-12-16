@@ -168,8 +168,7 @@ impl Cloud {
 
     pub async fn enqueue_or_send_event(&self, draft: ListenEventDraft) -> anyhow::Result<()> {
         let Some(access) = self.access_token() else {
-            self.outbox.lock().unwrap_or_else(|e| e.into_inner()).push_event(draft);
-            self.persist_outbox();
+            self.queue_event_offline(draft);
             return Ok(());
         };
         let access = self.ensure_fresh_token(access.clone()).await.unwrap_or(access);
@@ -177,11 +176,22 @@ impl Cloud {
             Ok(()) => Ok(()),
             Err(e) => {
                 log::warn!("mimusic event push failed, queued: {e:#}");
-                self.outbox.lock().unwrap_or_else(|e| e.into_inner()).push_event(draft);
-                self.persist_outbox();
+                self.queue_event_offline(draft);
                 Err(e)
             }
         }
+    }
+
+    /// Persist a listen to the outbox immediately (app exit / crash-safe path).
+    pub fn queue_event_offline(&self, draft: ListenEventDraft) {
+        self.outbox.lock().unwrap_or_else(|e| e.into_inner()).push_event(draft);
+        self.persist_outbox();
+    }
+
+    /// Update an eligible listen already in the outbox (same id, fresher played_ms).
+    pub fn upsert_event_offline(&self, draft: ListenEventDraft) {
+        self.outbox.lock().unwrap_or_else(|e| e.into_inner()).upsert_event(draft);
+        self.persist_outbox();
     }
 
     /// Drain outbox after reconnect / startup.

@@ -521,28 +521,81 @@ impl App {
         }
     }
 
-    /// Accumulate real play time; upload one listen_event per generation at 30 s.
+    /// Accumulate real play time. Eligible at 30 s; upload on generation end with full played_ms.
     fn mimusic_sync_listens(&mut self) {
         if !self.mimusic.as_ref().is_some_and(|c| c.signed_in()) {
             return;
         }
         let play_gen = self.generation;
         if self.mimusic_listen_gen != play_gen {
+            // Track change / skip / stop / natural end: flush previous eligible listen.
+            self.mimusic_flush_listen_end(false);
             self.mimusic_listen_gen = play_gen;
             let (ct, cid, cname) = self.mimusic_listen_playlist_context();
             self.mimusic_listen_context = (ct, cid);
             self.mimusic_listen_context_name = cname;
+            self.mimusic_listen_track = self.heard_song().cloned();
+            self.mimusic_listen_event_id = None;
+            self.mimusic_listen_outbox_ms = 0;
+        } else if self.mimusic_listen_track.is_none() {
+            self.mimusic_listen_track = self.heard_song().cloned();
         }
-        let ready = self.mimusic_listen_play.tick(
+        self.mimusic_listen_play.tick(
             play_gen,
             self.playing(),
             self.buffering,
             std::time::Instant::now(),
             crate::mimusic_cloud::client_now_ms(),
         );
-        let Some((played_ms, listened_at_ms)) = ready else { return };
-        let Some(t) = self.heard_song().cloned() else { return };
-        self.mimusic_record_listen(&t, played_ms, listened_at_ms);
+        // Crash-safe: once eligible, keep outbox played_ms fresh until end-of-track flush.
+        if self.mimusic_listen_play.eligible() {
+            self.mimusic_persist_eligible_outbox();
+        }
+    }
+
+    /// Upload (or outbox) the eligible listen for the generation that just ended.
+    /// `offline_only`: app exit — always write outbox so a crash/close keeps played_ms.
+    fn mimusic_flush_listen_end(&mut self, offline_only: bool) {
+        let Some((played_ms, listened_at_ms)) = self.mimusic_listen_play.take_eligible() else {
+            self.mimusic_listen_track = None;
+            self.mimusic_listen_event_id = None;
+            self.mimusic_listen_outbox_ms = 0;
+            return;
+        };
+        let Some(t) = self.mimusic_listen_track.take() else {
+            self.mimusic_listen_event_id = None;
+            self.mimusic_listen_outbox_ms = 0;
+            return;
+        };
+        if offline_only {
+            self.mimusic_queue_listen_offline(&t, played_ms, listened_at_ms);
+        } else {
+            self.mimusic_record_listen(&t, played_ms, listened_at_ms);
+        }
+        self.mimusic_listen_event_id = None;
+        self.mimusic_listen_outbox_ms = 0;
+    }
+
+    /// App close / crash path: eligible listen → outbox with accumulated played_ms.
+    pub(super) fn mimusic_persist_listen_on_exit(&mut self) {
+        if !self.mimusic.as_ref().is_some_and(|c| c.signed_in()) {
+            return;
+        }
+        self.mimusic_flush_listen_end(true);
+    }
+
+    fn mimusic_persist_eligible_outbox(&mut self) {
+        let Some(cloud) = self.mimusic.clone().filter(|c| c.signed_in()) else { return };
+        let Some(t) = self.mimusic_listen_track.clone() else { return };
+        let played_ms = self.mimusic_listen_play.accumulated_ms() as i32;
+        // Throttle: first eligible write, then about once per accumulated second.
+        if self.mimusic_listen_outbox_ms > 0 && played_ms - self.mimusic_listen_outbox_ms < 1_000 {
+            return;
+        }
+        let Some(listened_at_ms) = self.mimusic_listen_play.listen_started_at_ms() else { return };
+        let Some(draft) = self.mimusic_listen_draft(&cloud, &t, played_ms, listened_at_ms) else { return };
+        cloud.upsert_event_offline(draft);
+        self.mimusic_listen_outbox_ms = played_ms;
     }
 
     /// Fase 1: push last_session on track change and about every 20s while playing.
@@ -578,12 +631,21 @@ impl App {
         });
     }
 
-    fn mimusic_record_listen(&mut self, t: &crate::model::Track, played_ms: i32, listened_at_ms: i64) {
-        let Some(cloud) = self.mimusic.clone().filter(|c| c.signed_in()) else { return };
+    fn mimusic_listen_draft(
+        &mut self,
+        cloud: &crate::mimusic_cloud::Cloud,
+        t: &crate::model::Track,
+        played_ms: i32,
+        listened_at_ms: i64,
+    ) -> Option<crate::mimusic_cloud::ListenEventDraft> {
         let played_ms = played_ms.max(0);
         if played_ms < crate::mimusic_cloud::LISTEN_THRESHOLD_MS as i32 {
-            return;
+            return None;
         }
+        let id = self
+            .mimusic_listen_event_id
+            .get_or_insert_with(|| uuid::Uuid::new_v4().to_string())
+            .clone();
         let (context_type, context_id) = self.mimusic_listen_context.clone();
         let context_name = self.mimusic_listen_context_name.clone();
         let thumbnail_url = t
@@ -591,8 +653,8 @@ impl App {
             .iter()
             .max_by_key(|th| th.width.saturating_mul(th.height))
             .map(|th| th.url.clone());
-        let draft = crate::mimusic_cloud::ListenEventDraft {
-            id: uuid::Uuid::new_v4().to_string(),
+        Some(crate::mimusic_cloud::ListenEventDraft {
+            id,
             video_id: t.id.clone(),
             title: t.title.clone(),
             artist: t.artist_line(),
@@ -609,10 +671,23 @@ impl App {
             thumbnail_url,
             context_name,
             is_video: t.has_video(),
-        };
+        })
+    }
+
+    fn mimusic_record_listen(&mut self, t: &crate::model::Track, played_ms: i32, listened_at_ms: i64) {
+        let Some(cloud) = self.mimusic.clone().filter(|c| c.signed_in()) else { return };
+        let Some(draft) = self.mimusic_listen_draft(&cloud, t, played_ms, listened_at_ms) else { return };
+        // Keep outbox in sync with final played_ms; network send uses the same id (409-safe).
+        cloud.upsert_event_offline(draft.clone());
         self.backend.spawn(async move {
             let _ = cloud.enqueue_or_send_event(draft).await;
         });
+    }
+
+    fn mimusic_queue_listen_offline(&mut self, t: &crate::model::Track, played_ms: i32, listened_at_ms: i64) {
+        let Some(cloud) = self.mimusic.clone().filter(|c| c.signed_in()) else { return };
+        let Some(draft) = self.mimusic_listen_draft(&cloud, t, played_ms, listened_at_ms) else { return };
+        cloud.upsert_event_offline(draft);
     }
 
     pub(super) fn lastfm_sign_in(&mut self) {

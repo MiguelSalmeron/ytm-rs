@@ -523,6 +523,12 @@ pub struct App {
     mimusic_listen_context_name: Option<String>,
     /// Real play-time accumulator for MIMUSIC listen_events (30 s), not scrobble rules.
     mimusic_listen_play: crate::mimusic_cloud::ListenPlayAccumulator,
+    /// Track frozen for the current listen generation (upload on end uses this, not the next song).
+    mimusic_listen_track: Option<crate::model::Track>,
+    /// Stable listen_events id while the current generation is eligible (outbox / dedupe).
+    mimusic_listen_event_id: Option<String>,
+    /// Last `played_ms` written to the outbox for the eligible listen (throttle disk writes).
+    mimusic_listen_outbox_ms: i32,
     /// Generation whose playlist context was frozen into `mimusic_listen_context`.
     mimusic_listen_gen: u64,
     /// Live presence card for another device (spec: MIMUSIC presencia en vivo).
@@ -1269,6 +1275,9 @@ impl App {
             mimusic_listen_context: (None, None),
             mimusic_listen_context_name: None,
             mimusic_listen_play: Default::default(),
+            mimusic_listen_track: None,
+            mimusic_listen_event_id: None,
+            mimusic_listen_outbox_ms: 0,
             mimusic_listen_gen: u64::MAX,
             mimusic_presence_card: None,
             mimusic_presence_active: false,
@@ -3238,6 +3247,7 @@ impl eframe::App for App {
 
     fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
         self.settle_now();
+        self.mimusic_persist_listen_on_exit();
         if let (Some(bg), Some(gl)) = (&self.bg, gl) {
             bg.destroy(gl);
             crate::shader::destroy_glass(gl);
