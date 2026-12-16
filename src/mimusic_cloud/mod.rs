@@ -5,6 +5,7 @@
 
 mod auth;
 mod client;
+mod context;
 mod listen_play;
 mod outbox;
 mod realtime;
@@ -14,6 +15,7 @@ pub use client::{
     DevicePresence, LastSession, ListenEventDraft, PresenceDraft, fetch_device_presence, fetch_last_session,
     insert_listen_event, post_rpc, request_pause, upsert_device_presence, upsert_last_session,
 };
+pub use context::listen_event_context;
 pub use listen_play::{LISTEN_THRESHOLD_MS, ListenPlayAccumulator};
 pub use outbox::{Outbox, PendingSession};
 pub use realtime::PresenceSink;

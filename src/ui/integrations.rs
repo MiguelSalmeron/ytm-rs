@@ -513,12 +513,13 @@ impl App {
         }
     }
 
-    /// Playlist-only context for listen_events (album / radio / etc. → null).
+    /// Playlist/album context for listen_events, with the source name when known.
+    /// Artist / song / radio-without-a-list → null; album uses the same `"album"`
+    /// string as presence.
     fn mimusic_listen_playlist_context(&self) -> (Option<String>, Option<String>, Option<String>) {
-        match self.queue_source.as_ref().filter(|_| !self.queue.plays_elsewhere()) {
-            Some(crate::model::Target::Playlist(id)) => (Some("playlist".into()), Some(id.clone()), None),
-            _ => (None, None, None),
-        }
+        let source = self.queue_source.as_ref().filter(|_| !self.queue.plays_elsewhere());
+        let name = self.playing_from().map(|(_, name, _)| name);
+        crate::mimusic_cloud::listen_event_context(source, name)
     }
 
     /// Accumulate real play time. Eligible at 30 s; upload on generation end with full played_ms.
