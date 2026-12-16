@@ -10,6 +10,7 @@ nav-albums = Álbumes
 nav-artists = Artistas
 nav-podcasts = Pódcasts
 nav-history = Historial
+nav-stats = Estadísticas
 nav-uploads = Subidas
 nav-listen-together = Escuchar juntos
 nav-expand-sidebar = Expandir barra lateral
