@@ -3,6 +3,11 @@
 //! Independent of Last.fm / ListenBrainz scrobble rules (50 % / 4 min).
 //! Counts monotonic time only while `playing && !buffering`. Seeks do not add time.
 //! Deltas larger than [MAX_TICK_DELTA_MS] are ignored (laptop suspend / UI freeze).
+//!
+//! Crossing 30 s marks the listen **eligible** but does **not** upload. Upload happens
+//! when the play generation ends (track change / skip / stop / natural end) or on app
+//! exit, with the full accumulated `played_ms`. `listened_at` stays the first real-play
+//! wall clock for dedupe stability.
 
 use std::time::Instant;
 
@@ -16,7 +21,10 @@ const MAX_TICK_DELTA_MS: i64 = 2_000;
 pub struct ListenPlayAccumulator {
     generation: u64,
     accumulated_ms: i64,
-    uploaded: bool,
+    /// Crossed [LISTEN_THRESHOLD_MS]; ready to flush on end-of-track / shutdown.
+    eligible: bool,
+    /// Already taken for upload (or outbox) for this generation.
+    consumed: bool,
     /// UTC wall-clock ms when real play first started for this generation (`listened_at`).
     listen_started_at_ms: Option<i64>,
     /// Monotonic clock of the last active tick (not wall clock).
@@ -25,8 +33,10 @@ pub struct ListenPlayAccumulator {
 
 impl ListenPlayAccumulator {
     /// Advance with the current playback state.
-    /// Returns `(played_ms, listened_at_ms)` exactly once per [generation] when accumulated
-    /// real play first reaches [LISTEN_THRESHOLD_MS].
+    ///
+    /// Never returns an upload payload. Once accumulated real play reaches
+    /// [LISTEN_THRESHOLD_MS], the listen becomes [eligible](Self::eligible) and keeps
+    /// accumulating until [take_eligible] on generation end or shutdown.
     ///
     /// [mono_now] must be monotonic ([Instant]); [wall_now_ms] is only used to stamp
     /// `listened_at` once when play first becomes active.
@@ -37,7 +47,7 @@ impl ListenPlayAccumulator {
         buffering: bool,
         mono_now: Instant,
         wall_now_ms: i64,
-    ) -> Option<(i32, i64)> {
+    ) {
         if self.generation != generation {
             *self = Self {
                 generation,
@@ -49,7 +59,7 @@ impl ListenPlayAccumulator {
         if !active {
             // Do not credit the paused/buffering gap when playback resumes.
             self.last_tick = None;
-            return None;
+            return;
         }
 
         let delta_ms = match self.last_tick {
@@ -70,24 +80,45 @@ impl ListenPlayAccumulator {
             self.listen_started_at_ms = Some(wall_now_ms);
         }
 
-        self.accumulated_ms = self.accumulated_ms.saturating_add(delta_ms);
+        if self.consumed {
+            return;
+        }
 
-        if self.uploaded || self.accumulated_ms < LISTEN_THRESHOLD_MS {
+        self.accumulated_ms = self.accumulated_ms.saturating_add(delta_ms);
+        if self.accumulated_ms >= LISTEN_THRESHOLD_MS {
+            self.eligible = true;
+        }
+    }
+
+    /// If this generation crossed the threshold and was not yet flushed, return
+    /// `(played_ms, listened_at_ms)` with the full accumulated real play and mark it
+    /// consumed. Call on track change / skip / stop / natural end / app exit.
+    pub fn take_eligible(&mut self) -> Option<(i32, i64)> {
+        if !self.eligible || self.consumed {
             return None;
         }
-        self.uploaded = true;
-        let listened_at = self.listen_started_at_ms.unwrap_or(wall_now_ms);
+        self.consumed = true;
+        let listened_at = self.listen_started_at_ms.unwrap_or(0);
         Some((self.accumulated_ms as i32, listened_at))
     }
 
-    #[cfg(test)]
+    /// Whether a listen is waiting to be flushed for the current generation.
+    pub fn eligible(&self) -> bool {
+        self.eligible && !self.consumed
+    }
+
     pub fn accumulated_ms(&self) -> i64 {
         self.accumulated_ms
     }
 
+    /// `listened_at` stamp if play has started (does not consume).
+    pub fn listen_started_at_ms(&self) -> Option<i64> {
+        self.listen_started_at_ms
+    }
+
     #[cfg(test)]
-    pub fn uploaded(&self) -> bool {
-        self.uploaded
+    pub fn consumed(&self) -> bool {
+        self.consumed
     }
 }
 
@@ -112,29 +143,77 @@ mod tests {
         wall0: i64,
         from_ms: i64,
         secs: i64,
-    ) -> Option<(i32, i64)> {
-        let mut last = None;
+    ) {
         for s in 0..=secs {
             let ms = from_ms + s * 1_000;
-            last = a.tick(generation, true, false, at(base, ms), wall0 + ms);
-            if last.is_some() {
-                break;
-            }
+            a.tick(generation, true, false, at(base, ms), wall0 + ms);
         }
-        last
     }
 
     #[test]
-    fn reaches_threshold_once_per_generation() {
+    fn crossing_threshold_marks_eligible_without_auto_upload() {
         let base = t0();
         let mut a = ListenPlayAccumulator::default();
-        assert!(play_for(&mut a, 1, base, 0, 0, 29).is_none());
+        play_for(&mut a, 1, base, 0, 0, 29);
         assert_eq!(a.accumulated_ms(), 29_000);
-        let hit = a.tick(1, true, false, at(base, 30_000), 30_000);
-        assert_eq!(hit, Some((30_000, 0)));
-        assert!(a.uploaded());
-        assert!(a.tick(1, true, false, at(base, 31_000), 31_000).is_none());
-        assert!(play_for(&mut a, 1, base, 0, 31_000, 30).is_none());
+        assert!(!a.eligible());
+        a.tick(1, true, false, at(base, 30_000), 30_000);
+        assert_eq!(a.accumulated_ms(), 30_000);
+        assert!(a.eligible());
+        assert!(!a.consumed());
+        // Keep playing: still eligible, not consumed, played_ms grows.
+        a.tick(1, true, false, at(base, 31_000), 31_000);
+        assert_eq!(a.accumulated_ms(), 31_000);
+        assert!(a.eligible());
+    }
+
+    #[test]
+    fn hear_44s_then_skip_reports_full_played_ms() {
+        let base = t0();
+        let mut a = ListenPlayAccumulator::default();
+        play_for(&mut a, 1, base, 0, 0, 44);
+        assert_eq!(a.accumulated_ms(), 44_000);
+        assert!(a.eligible());
+        // Still playing past 30s must not auto-consume:
+        assert!(!a.consumed());
+        let hit = a.take_eligible();
+        assert_eq!(hit, Some((44_000, 0)));
+        assert!(a.take_eligible().is_none());
+    }
+
+    #[test]
+    fn hear_20s_does_not_upload() {
+        let base = t0();
+        let mut a = ListenPlayAccumulator::default();
+        play_for(&mut a, 1, base, 0, 0, 20);
+        assert_eq!(a.accumulated_ms(), 20_000);
+        assert!(!a.eligible());
+        assert!(a.take_eligible().is_none());
+        // Track change drops ineligible progress.
+        a.tick(2, true, false, at(base, 20_000), 20_000);
+        assert_eq!(a.accumulated_ms(), 0);
+        assert!(a.take_eligible().is_none());
+    }
+
+    #[test]
+    fn close_at_35s_yields_outbox_payload() {
+        let base = t0();
+        let mut a = ListenPlayAccumulator::default();
+        play_for(&mut a, 1, base, 0, 0, 35);
+        assert_eq!(a.accumulated_ms(), 35_000);
+        assert_eq!(a.take_eligible(), Some((35_000, 0)));
+    }
+
+    #[test]
+    fn continues_accumulating_after_threshold_until_take() {
+        let base = t0();
+        let mut a = ListenPlayAccumulator::default();
+        play_for(&mut a, 1, base, 0, 0, 30);
+        assert!(a.eligible());
+        assert_eq!(a.accumulated_ms(), 30_000);
+        play_for(&mut a, 1, base, 0, 30_000, 10);
+        assert_eq!(a.accumulated_ms(), 40_000);
+        assert_eq!(a.take_eligible(), Some((40_000, 0)));
     }
 
     #[test]
@@ -143,20 +222,23 @@ mod tests {
         let mut a = ListenPlayAccumulator::default();
         play_for(&mut a, 1, base, 0, 0, 10);
         assert_eq!(a.accumulated_ms(), 10_000);
-        assert!(a.tick(1, false, false, at(base, 30_000), 30_000).is_none());
+        a.tick(1, false, false, at(base, 30_000), 30_000);
         assert_eq!(a.accumulated_ms(), 10_000);
+        assert!(!a.eligible());
     }
 
     #[test]
-    fn pause_then_resume_uploads_after_real_30s() {
+    fn pause_then_resume_becomes_eligible_after_real_30s() {
         let base = t0();
         let mut a = ListenPlayAccumulator::default();
         play_for(&mut a, 7, base, 1_000, 0, 10); // 10s real; listened_at = 1000
         a.tick(7, false, false, at(base, 99_000), 100_000);
         a.tick(7, true, false, at(base, 100_000), 100_000); // resume +0
-        assert!(play_for(&mut a, 7, base, 1_000, 100_000, 19).is_none());
-        let hit = a.tick(7, true, false, at(base, 120_000), 120_000);
-        assert_eq!(hit, Some((30_000, 1_000)));
+        play_for(&mut a, 7, base, 1_000, 100_000, 19);
+        a.tick(7, true, false, at(base, 120_000), 120_000);
+        assert_eq!(a.accumulated_ms(), 30_000);
+        assert!(a.eligible());
+        assert_eq!(a.take_eligible(), Some((30_000, 1_000)));
     }
 
     #[test]
@@ -167,9 +249,9 @@ mod tests {
         a.tick(2, true, true, at(base, 40_000), 40_000);
         assert_eq!(a.accumulated_ms(), 10_000);
         a.tick(2, true, false, at(base, 40_000), 40_000);
-        assert!(play_for(&mut a, 2, base, 0, 40_000, 19).is_none());
-        let hit = a.tick(2, true, false, at(base, 60_000), 60_000);
-        assert_eq!(hit, Some((30_000, 0)));
+        play_for(&mut a, 2, base, 0, 40_000, 19);
+        a.tick(2, true, false, at(base, 60_000), 60_000);
+        assert_eq!(a.take_eligible(), Some((30_000, 0)));
     }
 
     #[test]
@@ -177,9 +259,9 @@ mod tests {
         let base = t0();
         let mut a = ListenPlayAccumulator::default();
         a.tick(3, true, false, base, 0);
-        assert!(a.tick(3, true, false, at(base, 500), 500).is_none());
+        a.tick(3, true, false, at(base, 500), 500);
         assert_eq!(a.accumulated_ms(), 500);
-        assert!(!a.uploaded());
+        assert!(!a.eligible());
     }
 
     #[test]
@@ -190,10 +272,9 @@ mod tests {
         a.tick(4, true, false, at(base, 1_000), 1_000); // +1s
         assert_eq!(a.accumulated_ms(), 1_000);
         // 10 s jump (suspend): ignored entirely, not capped to 2 s.
-        assert!(a.tick(4, true, false, at(base, 11_000), 11_000).is_none());
+        a.tick(4, true, false, at(base, 11_000), 11_000);
         assert_eq!(a.accumulated_ms(), 1_000);
-        // Normal 1 s after that still counts.
-        assert!(a.tick(4, true, false, at(base, 12_000), 12_000).is_none());
+        a.tick(4, true, false, at(base, 12_000), 12_000);
         assert_eq!(a.accumulated_ms(), 2_000);
     }
 
@@ -203,31 +284,37 @@ mod tests {
         let mut a = ListenPlayAccumulator::default();
         play_for(&mut a, 1, base, 0, 0, 25);
         assert_eq!(a.accumulated_ms(), 25_000);
-        assert!(a.tick(2, true, false, at(base, 25_000), 25_000).is_none());
+        assert!(a.take_eligible().is_none());
+        a.tick(2, true, false, at(base, 25_000), 25_000);
         assert_eq!(a.accumulated_ms(), 0);
-        assert!(!a.uploaded());
-        assert!(play_for(&mut a, 2, base, 0, 25_000, 29).is_none());
-        assert!(a.tick(2, true, false, at(base, 55_000), 55_000).is_some());
+        assert!(!a.eligible());
+        play_for(&mut a, 2, base, 0, 25_000, 29);
+        a.tick(2, true, false, at(base, 55_000), 55_000);
+        assert!(a.eligible());
+        assert_eq!(a.take_eligible().map(|(ms, _)| ms), Some(30_000));
     }
 
     #[test]
     fn listened_at_is_first_real_play_wall_clock() {
         let base = t0();
         let mut a = ListenPlayAccumulator::default();
-        assert!(a.tick(9, true, false, base, 5_000).is_none());
-        assert!(play_for(&mut a, 9, base, 5_000, 0, 29).is_none());
-        let hit = a.tick(9, true, false, at(base, 30_000), 35_000);
-        assert_eq!(hit, Some((30_000, 5_000)));
+        a.tick(9, true, false, base, 5_000);
+        play_for(&mut a, 9, base, 5_000, 0, 29);
+        a.tick(9, true, false, at(base, 30_000), 35_000);
+        // Keep playing past threshold; listened_at stays the first stamp.
+        play_for(&mut a, 9, base, 5_000, 30_000, 5);
+        assert_eq!(a.take_eligible(), Some((35_000, 5_000)));
     }
 
     #[test]
-    fn exactly_one_upload_per_generation() {
+    fn exactly_one_take_per_generation() {
         let base = t0();
         let mut a = ListenPlayAccumulator::default();
-        let first = play_for(&mut a, 5, base, 0, 0, 30);
-        assert!(first.is_some());
-        assert!(a.tick(5, true, false, at(base, 60_000), 60_000).is_none());
-        assert!(play_for(&mut a, 5, base, 0, 60_000, 40).is_none());
-        assert_eq!(a.uploaded(), true);
+        play_for(&mut a, 5, base, 0, 0, 40);
+        assert_eq!(a.take_eligible(), Some((40_000, 0)));
+        a.tick(5, true, false, at(base, 60_000), 60_000);
+        play_for(&mut a, 5, base, 0, 60_000, 40);
+        assert!(a.take_eligible().is_none());
+        assert!(a.consumed());
     }
 }

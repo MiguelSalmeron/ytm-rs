@@ -64,4 +64,13 @@ impl Outbox {
             self.events.drain(0..drop);
         }
     }
+
+    /// Insert or replace by `draft.id` (eligible listen keeps updating `played_ms` until flush).
+    pub fn upsert_event(&mut self, draft: ListenEventDraft) {
+        if let Some(slot) = self.events.iter_mut().find(|e| e.id == draft.id) {
+            *slot = draft;
+            return;
+        }
+        self.push_event(draft);
+    }
 }
