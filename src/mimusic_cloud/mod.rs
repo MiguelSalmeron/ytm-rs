@@ -12,7 +12,7 @@ mod realtime;
 pub use auth::{AuthTokens, Config, sign_in_with_id_token, sign_out};
 pub use client::{
     DevicePresence, LastSession, ListenEventDraft, PresenceDraft, fetch_device_presence, fetch_last_session,
-    insert_listen_event, request_pause, upsert_device_presence, upsert_last_session,
+    insert_listen_event, post_rpc, request_pause, upsert_device_presence, upsert_last_session,
 };
 pub use listen_play::{LISTEN_THRESHOLD_MS, ListenPlayAccumulator};
 pub use outbox::{Outbox, PendingSession};
@@ -50,6 +50,27 @@ struct SavedConfig {
     anon_key: String,
     /// Google OAuth **Web** client ID (for id_token audience)
     google_client_id: String,
+}
+
+#[derive(Debug)]
+pub enum StatsLoadError {
+    SignedOut,
+    Failed(String),
+}
+
+fn short_stats_err(err: &anyhow::Error) -> String {
+    let line = err.to_string();
+    let line = line.lines().next().unwrap_or("error").trim();
+    if line.chars().count() > 160 {
+        format!("{}…", line.chars().take(157).collect::<String>())
+    } else {
+        line.to_owned()
+    }
+}
+
+fn rpc_unauthorized(err: &anyhow::Error) -> bool {
+    let text = err.to_string();
+    text.contains(" 401 ") || text.contains(" 401:")
 }
 
 impl Cloud {
@@ -333,6 +354,69 @@ impl Cloud {
         log::info!(target: "MIMUSIC", "pull_presence rows={} mine={}", rows.len(), self.device_id);
         self.replace_presence(rows.clone());
         Ok(rows)
+    }
+
+    /// `stats_bounds`, `stats_summary`, and `stats_top` / `stats_top_by_device` for one period.
+    /// A missing `stats_top_by_device` falls back to `stats_top` filtered by the `devices` map.
+    pub async fn load_stats(&self, query: crate::stats::Query) -> Result<crate::stats::Loaded, StatsLoadError> {
+        let Some(access) = self.access_token() else {
+            return Err(StatsLoadError::SignedOut);
+        };
+        let access = self.ensure_fresh_token(access).await.map_err(|e| StatsLoadError::Failed(short_stats_err(&e)))?;
+        let (tz, today) = crate::stats::local_today();
+        let Some((from, to)) = crate::stats::period_dates(query.period, today) else {
+            return Err(StatsLoadError::Failed("couldn't build the date range".into()));
+        };
+        let exclude = query.exclude_videos;
+        let dates = crate::stats::Dates { from: &from, to: &to, tz: &tz };
+        let bounds_body = crate::stats::bounds_params();
+        let summary_body = crate::stats::summary_params(dates, exclude);
+        let (bounds_text, summary_text) = tokio::join!(
+            self.rpc_text(&access, "stats_bounds", &bounds_body),
+            self.rpc_text(&access, "stats_summary", &summary_body),
+        );
+        let summary = crate::stats::parse_summary(&summary_text.map_err(|e| StatsLoadError::Failed(short_stats_err(&e)))?).map_err(StatsLoadError::Failed)?;
+        let account_empty = bounds_text.ok().and_then(|text| crate::stats::parse_bounds(&text).ok()).is_some_and(|b| b.plays <= 0 && b.first_at.is_none());
+        let (songs, artists) = tokio::join!(
+            self.stats_top(&access, "song", dates, exclude, query.device),
+            self.stats_top(&access, "artist", dates, exclude, query.device),
+        );
+        Ok(crate::stats::Loaded {
+            summary,
+            songs: songs.map_err(|e| StatsLoadError::Failed(short_stats_err(&e)))?,
+            artists: artists.map_err(|e| StatsLoadError::Failed(short_stats_err(&e)))?,
+            account_empty,
+        })
+    }
+
+    async fn rpc_text(&self, access: &str, name: &str, body: &serde_json::Value) -> anyhow::Result<String> {
+        match post_rpc(&self.http, &self.config, access, name, body).await {
+            Err(e) if rpc_unauthorized(&e) => {
+                self.refresh_now().await?;
+                let access = self.access_token().ok_or_else(|| anyhow::anyhow!("not signed in"))?;
+                post_rpc(&self.http, &self.config, &access, name, body).await
+            }
+            other => other,
+        }
+    }
+
+    async fn stats_top(&self, access: &str, kind: &str, dates: crate::stats::Dates<'_>, exclude: bool, device: crate::stats::DeviceFilter) -> anyhow::Result<Vec<crate::stats::TopItem>> {
+        use crate::stats::{DeviceFilter, FALLBACK_LIMIT, TOP_LIMIT, canonical_label, filter_top, missing_device_rpc, parse_top, top_by_device_params, top_params};
+        if let Some(label) = canonical_label(device) {
+            let body = top_by_device_params(kind, dates, TOP_LIMIT, 0, exclude, Some(label));
+            match self.rpc_text(access, "stats_top_by_device", &body).await {
+                Ok(text) => return parse_top(&text).map_err(|e| anyhow::anyhow!(e)),
+                Err(e) if missing_device_rpc(&e.to_string()) => {
+                    log::info!(target: "MIMUSIC", "stats_top_by_device missing, filtering stats_top locally");
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        let limit = if device == DeviceFilter::All { TOP_LIMIT } else { FALLBACK_LIMIT };
+        let body = top_params(kind, dates, limit, 0, exclude);
+        let text = self.rpc_text(access, "stats_top", &body).await?;
+        let rows = parse_top(&text).map_err(|e| anyhow::anyhow!(e))?;
+        Ok(filter_top(&rows, device))
     }
 
     pub async fn request_other_pause(&self, other_device_id: &str) -> anyhow::Result<bool> {

@@ -276,6 +276,18 @@ pub async fn fetch_device_presence(
     Ok(serde_json::from_str(&text).unwrap_or_default())
 }
 
+/// POST `/rest/v1/rpc/{name}` and return the body. Failures include the status and body.
+pub async fn post_rpc(http: &reqwest::Client, config: &Config, access: &str, name: &str, body: &serde_json::Value) -> anyhow::Result<String> {
+    let url = format!("{}/rest/v1/rpc/{name}", config.supabase_url);
+    let res = headers(http.post(&url), config, access).json(body).send().await?;
+    let status = res.status();
+    let text = res.text().await.unwrap_or_default();
+    if !status.is_success() {
+        anyhow::bail!("{name} {status}: {text}");
+    }
+    Ok(text)
+}
+
 pub async fn request_pause(
     http: &reqwest::Client,
     config: &Config,

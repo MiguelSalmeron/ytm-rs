@@ -42,6 +42,7 @@ mod saved;
 mod settings_file;
 mod seek_wheel;
 mod shell;
+mod stats;
 mod shuffle;
 mod titlebar;
 mod volume_wheel;
@@ -96,6 +97,8 @@ pub enum Page {
     Transfer,
     /// Listen together.
     Jam,
+    /// Listening stats from the MIMUSIC cloud.
+    Stats,
 }
 
 #[derive(Clone, Copy, PartialEq, Hash, Debug)]
@@ -505,6 +508,8 @@ pub struct App {
     remote_enabled: bool,
     /// MIMUSIC cloud (Supabase) — Resume / listen_events. Separate from YouTube cookie.
     mimusic: Option<std::sync::Arc<crate::mimusic_cloud::Cloud>>,
+    /// Listening stats page (`Page::Stats`).
+    stats: stats::Model,
     mimusic_url: String,
     mimusic_anon: String,
     mimusic_google_client: String,
@@ -1263,6 +1268,7 @@ impl App {
         let hotkeys = hotkeys::State::new(backend.data_dir());
         let mut app = Self {
             mimusic: crate::mimusic_cloud::Cloud::load(backend.data_dir()),
+            stats: stats::Model::default(),
             mimusic_url: String::new(),
             mimusic_anon: String::new(),
             mimusic_google_client: String::new(),
@@ -1704,6 +1710,7 @@ impl App {
             Ok("settings") => app.go(Page::Settings),
             Ok("transfer") => app.go(Page::Transfer),
             Ok("jam") => app.go(Page::Jam),
+            Ok("stats") => app.go(Page::Stats),
             Ok(p) if p.starts_with("album:") => app.go(Page::Album(p[6..].to_owned())),
             Ok(p) if p.starts_with("mood:") => app.go(Page::Mood(p[5..].to_owned())),
             Ok(p) if p.starts_with("artist:") => app.go(Page::Artist(p[7..].to_owned())),
@@ -1979,6 +1986,9 @@ impl App {
                 self.loading = true;
                 self.backend.request_load(Req::SearchIn { query: q, scope }, self.page_load);
             }
+        }
+        if matches!(self.page, Page::Stats) {
+            self.stats_load();
         }
     }
 
@@ -2520,6 +2530,7 @@ impl eframe::App for App {
         self.sync_server_queue(refocused, now);
         self.tick_updates(ctx, now);
         self.tick_desktop_beta(ctx, now);
+        self.stats_poll();
         let np = widgets::NowPlaying {
             song: self.playing_song(),
             // Autoplay moved on from it, say: its play button starts it again.

@@ -57,6 +57,7 @@ mod recognize;
 mod remote;
 mod shader;
 mod sponsorblock;
+mod stats;
 mod stream;
 mod mimusic_cloud;
 mod theme;

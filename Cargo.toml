@@ -91,6 +91,8 @@ crc32fast = "1.5.2"
 uuid = { version = "1.27", features = ["v4"] }
 # Rolling desktop beta: replace the running executable after the SHA-256 check (desktop_beta.rs).
 self-replace = "1.5.1"
+# Local calendar dates and the IANA zone name sent as p_tz (stats.rs). Already in the lockfile.
+jiff = "=0.2.38"
 
 [target.'cfg(windows)'.dependencies]
 # Windows Credential Manager, for the Google and Spotify sign-ins.
