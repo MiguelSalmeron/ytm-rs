@@ -1,15 +1,19 @@
 use super::{
-    App, Page, dev_var,
+    App, Page,
     widgets::{chip, loader, pill},
 };
 use crate::{
     mimusic_cloud::StatsLoadError,
-    recaps::{Card, Entry, Tops, demo},
+    recaps::{Entry, Tops},
     stats::{Period, TopItem, share},
     theme,
 };
 use egui::{Color32, Key, RichText, Ui, vec2};
 use std::sync::mpsc::{self, Receiver};
+
+pub(crate) mod codex;
+#[cfg(debug_assertions)]
+use crate::recaps::demo;
 
 type ResultMsg<T> = Result<T, StatsLoadError>;
 
@@ -29,7 +33,9 @@ struct Story {
     index: usize,
     tops: Tops,
     slide: usize,
-    cards: Vec<Card>,
+    previous: Option<usize>,
+    photos: codex::Photos,
+    data: Option<codex::Data>,
     auto: bool,
     since: f64,
     started: f64,
@@ -37,10 +43,12 @@ struct Story {
 }
 
 impl Story {
-    fn new(index: usize, tops: Tops, period: Period) -> Self {
+    fn new(index: usize, tops: Tops) -> Self {
         Self {
             index,
-            cards: tops.cards(period),
+            previous: None,
+            photos: Default::default(),
+            data: None,
             tops,
             slide: 0,
             auto: false,
@@ -56,13 +64,17 @@ fn account(app: &App) -> Option<String> {
 }
 
 pub(super) fn load(app: &mut App) {
-    let preview = cfg!(debug_assertions) && dev_var("YTM_RECAP_DEMO") == Some("1");
+    #[cfg(not(debug_assertions))]
+    let preview = false;
+    #[cfg(debug_assertions)]
+    let preview = super::dev_var("YTM_RECAP_DEMO") == Some("1");
     app.recaps = Hub {
         active: true,
         account: account(app),
         preview,
         ..Default::default()
     };
+    #[cfg(debug_assertions)]
     if preview {
         app.recaps.entries = demo().0;
         return;
@@ -91,11 +103,14 @@ pub(super) fn load(app: &mut App) {
 }
 
 fn open(app: &mut App, index: usize) {
+    #[cfg(debug_assertions)]
     if app.recaps.preview {
-        app.recaps.story = Some(Story::new(index, demo().1, app.recaps.entries[index].window.period));
+        app.recaps.story = Some(Story::new(index, demo().1));
         return;
     }
-    let Some(cloud) = app.mimusic.clone() else { return };
+    let Some(cloud) = app.mimusic.clone() else {
+        return;
+    };
     let window = app.recaps.entries[index].window.clone();
     let (tx, rx) = mpsc::channel();
     app.recaps.opening = Some((index, rx));
@@ -121,7 +136,7 @@ impl Hub {
             && let Ok(result) = rx.try_recv()
         {
             match result {
-                Ok(tops) => self.story = Some(Story::new(*index, tops, self.entries[*index].window.period)),
+                Ok(tops) => self.story = Some(Story::new(*index, tops)),
                 Err(e) => self.error = Some(e),
             }
             self.opening = None;
@@ -201,7 +216,11 @@ pub(super) fn page(app: &mut App, ui: &mut Ui) {
             first.get_or_insert(i);
             if !header {
                 ui.add_space(14.0);
-                ui.heading(if wrapped { tr!("recaps-wrapped") } else { tr!("recaps-hub") });
+                ui.heading(if wrapped {
+                    tr!("recaps-wrapped")
+                } else {
+                    tr!("recaps-hub")
+                });
                 ui.add_space(6.0);
                 header = true;
             }
@@ -211,7 +230,9 @@ pub(super) fn page(app: &mut App, ui: &mut Ui) {
                 .corner_radius(14)
                 .show(ui, |ui| {
                     let width = ui.available_width();
-                    let label_width = (width - super::widgets::pill_width(ui, tr!("recaps-open"), None) - 20.0).max(140.0);
+                    let label_width =
+                        (width - super::widgets::pill_width(ui, tr!("recaps-open"), None) - 20.0)
+                            .max(140.0);
                     ui.horizontal_wrapped(|ui| {
                         ui.vertical(|ui| {
                             ui.set_width(label_width);
@@ -236,59 +257,27 @@ pub(super) fn page(app: &mut App, ui: &mut Ui) {
 }
 
 fn name(item: &TopItem) -> &str {
-    if item.title.is_empty() { &item.key } else { &item.title }
-}
-
-fn content(entry: &Entry, story: &Story) -> (&'static str, Vec<String>) {
-    let s = &entry.summary;
-    let tops = &story.tops;
-    let top = |items: &[TopItem]| {
-        items
-            .first()
-            .map(|t| vec![name(t).to_owned()])
-            .unwrap_or_else(|| vec![tr!("stats-top-empty").into()])
-    };
-    match story.cards[story.slide] {
-        Card::Welcome => (tr!("recaps-welcome"), vec![period(entry)]),
-        Card::Minutes => (
-            tr!("recaps-time"),
-            vec![tr!("stats-minutes", n = (s.total_ms / 60_000).to_string().as_str())],
-        ),
-        Card::Song => (tr!("recaps-song"), top(&tops.songs)),
-        Card::Artist => (tr!("recaps-artist"), top(&tops.artists)),
-        card @ (Card::Songs | Card::Artists) => {
-            let (heading, items) = if card == Card::Artists {
-                (tr!("recaps-five-artists"), &tops.artists)
-            } else {
-                (tr!("recaps-five"), &tops.songs)
-            };
-            let mut lines: Vec<_> = items
-                .iter()
-                .take(5)
-                .enumerate()
-                .map(|(i, t)| format!("{:02}   {}", i + 1, name(t)))
-                .collect();
-            if lines.is_empty() {
-                lines.push(tr!("stats-top-empty").into());
-            }
-            (heading, lines)
-        }
-        Card::Devices => {
-            let split = share(s);
-            let mut lines = vec![
-                format!("{}   {}%", tr!("stats-phone"), split.phone_pct),
-                format!("{}   {}%", tr!("stats-laptop"), split.laptop_pct),
-            ];
-            if split.tv_pct > 0 {
-                lines.push(format!("{}   {}%", tr!("stats-tv"), split.tv_pct));
-            }
-            (tr!("recaps-devices"), lines)
-        }
-        Card::Closing => (tr!("recaps-end"), vec![totals(entry)]),
+    if item.title.is_empty() {
+        &item.key
+    } else {
+        &item.title
     }
 }
 
 pub(super) fn overlay(app: &mut App, ui: &mut Ui) -> bool {
+    #[cfg(debug_assertions)]
+    if super::dev_var("YTM_RECAP_DEMO") == Some("1") && ui.ctx().cumulative_pass_nr() == 0 {
+        app.page = Page::Stats;
+        load(app);
+        if let Some(index) = app
+            .recaps
+            .entries
+            .iter()
+            .position(|e| e.window.period == Period::Year)
+        {
+            open(app, index);
+        }
+    }
     if app.recaps.active && !matches!(app.page, Page::Stats) {
         app.recaps = Hub::default();
     }
@@ -300,7 +289,9 @@ pub(super) fn overlay(app: &mut App, ui: &mut Ui) -> bool {
         return false;
     }
     let hub = &mut app.recaps;
-    let Some(story) = &mut hub.story else { return false };
+    let Some(story) = &mut hub.story else {
+        return false;
+    };
     let entry = &hub.entries[story.index];
     let now = ui.input(|i| i.time);
     if story.entering {
@@ -308,120 +299,115 @@ pub(super) fn overlay(app: &mut App, ui: &mut Ui) -> bool {
         story.since = now;
         story.started = now;
     }
-    let elapsed = (now - story.started) as f32;
-    let progress = (elapsed / (0.32 * theme::speed()).max(0.001)).clamp(0.0, 1.0);
-    let fade = egui::emath::easing::quadratic_out(progress);
-    if progress < 1.0 {
-        ui.ctx().request_repaint();
-    }
+    let elapsed = if theme::anim_off() {
+        f32::INFINITY
+    } else {
+        (now - story.started) as f32 * 1000. * theme::anim_speed()
+    };
     let mut close = ui.input(|i| i.key_pressed(Key::Escape));
     let mut back = ui.input(|i| i.key_pressed(Key::ArrowLeft));
     let mut next = ui.input(|i| i.key_pressed(Key::ArrowRight));
-    let rect = ui.max_rect();
-    let ink = if theme::light() {
-        Color32::from_rgb(255, 246, 236)
-    } else {
-        Color32::from_rgb(22, 17, 30)
+    let mut export = false;
+    ui.horizontal_wrapped(|ui| {
+        back |= pill(ui, tr!("recaps-back"), None, false).clicked();
+        next |= pill(ui, tr!("recaps-next"), None, true).clicked();
+        if chip(ui, tr!("recaps-auto"), story.auto).clicked() {
+            story.auto = !story.auto;
+            story.since = now;
+        }
+        export |= pill(ui, tr!("recaps-export"), None, false).clicked();
+        close |= pill(ui, tr!("recaps-close"), None, false).clicked();
+        if let Some(result) = story.photos.status() {
+            ui.label(result);
+        }
+    });
+    let area = ui.available_rect_before_wrap();
+    let user = app
+        .account_name
+        .as_deref()
+        .filter(|n| !n.is_empty())
+        .unwrap_or("MIMUSIC");
+    let data = story
+        .data
+        .get_or_insert_with(|| codex::Data::new(entry, &story.tops, user));
+    story.photos.load(
+        ui.ctx(),
+        &story.tops,
+        app.account_avatar.as_deref(),
+        story.slide,
+    );
+    let response = ui.allocate_rect(area, egui::Sense::click());
+    let clicked = response
+        .interact_pointer_pos()
+        .filter(|_| response.clicked());
+    let painter = ui.painter_at(area);
+    let mut active = false;
+    let mut draw = |slide, ms, shift, opacity| {
+        let mut p = painter.clone();
+        p.multiply_opacity(opacity);
+        let mut scene = codex::Scene::new(data, &story.photos, slide, false);
+        let share = scene.paint(&p, area.translate(vec2(shift, 0.)), ms);
+        active |= scene.active;
+        share
     };
-    let accent = if theme::light() {
-        Color32::from_rgb(153, 56, 22)
-    } else {
-        [
-            Color32::from_rgb(255, 137, 70),
-            Color32::from_rgb(255, 185, 106),
-            Color32::from_rgb(254, 129, 158),
-        ][story.slide % 3]
-    };
-    let p = ui.painter();
-    p.rect_filled(rect, 0, ink);
-    let radius = rect.width().min(rect.height()) * 0.42;
-    for center in [rect.left_bottom(), rect.right_top()] {
-        for n in 1..=10 {
-            p.circle_stroke(center, radius * n as f32 / 10.0, egui::Stroke::new(2.0, accent.gamma_multiply(0.22)));
+    let save = draw(story.slide, elapsed, 0., 1.);
+    if let Some(old) = story.previous {
+        let t = codex::turn(old, elapsed);
+        if t < 1. {
+            draw(old, f32::INFINITY, -area.width() * t, 1. - t);
+            active = true;
+        } else {
+            story.previous = None;
         }
     }
-    let pad = rect.width() * 0.055;
-    for i in 0..story.cards.len() {
-        let step = (rect.width() - 2.0 * pad) / story.cards.len() as f32;
-        p.rect_filled(
-            egui::Rect::from_min_size(rect.min + vec2(pad + step * i as f32, 18.0), vec2(step - 4.0, 4.0)),
-            2,
-            if i <= story.slide { accent } else { Color32::from_gray(70) },
-        );
+    if active {
+        ui.ctx().request_repaint();
     }
-    ui.add_space(36.0);
-    ui.vertical_centered(|ui| {
-        ui.label(RichText::new(period(entry)).color(theme::text()).font(theme::semibold(16.0)));
-        ui.add_space(10.0);
-        ui.horizontal_wrapped(|ui| {
-            ui.add_space(pad);
-            back |= pill(ui, tr!("recaps-back"), None, false).clicked();
-            next |= pill(ui, tr!("recaps-next"), None, true).clicked();
-            if chip(ui, tr!("recaps-auto"), story.auto).clicked() {
-                story.auto = !story.auto;
-                story.since = now;
-            }
-            close |= pill(ui, tr!("recaps-close"), None, false).clicked();
-        });
-        let area = ui.available_rect_before_wrap();
-        let (heading, lines) = content(entry, story);
-        let featured = match story.cards[story.slide] {
-            Card::Song => story.tops.songs.first(),
-            Card::Artist => story.tops.artists.first(),
-            _ => None,
-        };
-        let cover = featured.and_then(|item| item.thumbnail_url.as_ref()).filter(|_| area.height() > 320.0);
-        let side = if cover.is_some() { (area.height() * 0.32).min(210.0) } else { 0.0 };
-        let size = ((area.height() - side) / (lines.len() as f32 + 3.0) * 0.55)
-            .clamp(16.0, if lines.len() == 1 { 74.0 } else { 38.0 })
-            .min((area.width() / 13.0).max(16.0));
-        ui.set_opacity(0.35 + fade * 0.65);
-        ui.add_space(((area.height() - side - size * 1.5 * lines.len() as f32 - 85.0) * 0.45).max(0.0) + 22.0 * (1.0 - fade));
-        ui.label(RichText::new(heading).font(theme::bold(24.0)).color(accent));
-        ui.add_space(16.0);
-        if let Some(url) = cover {
-            let thumb = crate::model::Thumb {
-                url: url.clone(),
-                width: 0,
-                height: 0,
-            };
-            let (bounds, _) = ui.allocate_exact_size(vec2(side, side), egui::Sense::hover());
-            super::widgets::paint_cover(ui, bounds, &[thumb], 18.0, 1.0);
-            ui.add_space(12.0);
-        }
-        for line in lines {
-            let width = ui.painter().layout_no_wrap(line.clone(), theme::bold(size), theme::text()).size().x;
-            let fitted = (size * (area.width() * 0.86 / width.max(1.0)).min(1.0)).max(15.0);
-            ui.add(egui::Label::new(RichText::new(line).font(theme::bold(fitted)).color(theme::text())).truncate());
-        }
-        if let Some(item) = featured {
-            let mins = (item.play_ms / 60_000).to_string();
-            let detail = tr!("stats-minutes", n = mins.as_str());
-            let text = if story.cards[story.slide] == Card::Song && !item.subtitle.is_empty() {
-                format!("{}  ·  {}", item.subtitle, detail)
-            } else {
-                detail
-            };
-            ui.label(RichText::new(text).font(theme::semibold(17.0)).color(theme::text_dim()));
-        }
-        if let Some(pos) = ui.input(|i| i.pointer.interact_pos().filter(|_| i.pointer.primary_clicked()))
-            && area.contains(pos)
-        {
+    if let Some(pos) = clicked {
+        if save.expand(5.).contains(pos) {
+            export = true;
+        } else {
             back |= pos.x < area.center().x;
             next |= pos.x >= area.center().x;
         }
-    });
+    }
+    if export {
+        story.photos.export(ui.ctx(), data.clone(), story.slide);
+    }
+    let step = area.width() / codex::COUNT as f32;
+    for i in 0..codex::COUNT {
+        let r = egui::Rect::from_min_size(
+            area.min + vec2(step * i as f32 + 2., 3.),
+            vec2((step - 4.).max(1.), 4.),
+        );
+        painter.rect_filled(r, 2, Color32::from_black_alpha(45));
+        if i <= story.slide {
+            let pct = if story.auto && i == story.slide {
+                ((now - story.since) / 7.).clamp(0., 1.) as f32
+            } else {
+                1.
+            };
+            painter.rect_filled(
+                egui::Rect::from_min_size(r.min, r.size() * vec2(pct, 1.)),
+                2,
+                codex::accent(entry.window.period),
+            );
+        }
+    }
     if story.auto {
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(100));
         next |= now - story.since >= 7.0;
     }
     if back && story.slide > 0 {
+        story.previous = None;
         story.slide -= 1;
         story.entering = true;
     } else if next {
-        if story.slide + 1 == story.cards.len() {
+        if story.slide + 1 == codex::COUNT {
             close = true;
         } else {
+            story.previous = Some(story.slide);
             story.slide += 1;
             story.entering = true;
         }

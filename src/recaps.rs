@@ -75,6 +75,7 @@ pub struct Tops {
     pub artists: Vec<TopItem>,
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Card {
     Welcome,
@@ -87,6 +88,7 @@ pub enum Card {
     Closing,
 }
 
+#[cfg(test)]
 impl Tops {
     pub fn cards(&self, period: Period) -> Vec<Card> {
         use Card::*;
@@ -109,6 +111,7 @@ impl Tops {
     }
 }
 
+#[cfg(any(debug_assertions, test))]
 pub fn demo() -> (Vec<Entry>, Tops) {
     let (tz, today) = crate::stats::local_today();
     let bounds = Bounds {

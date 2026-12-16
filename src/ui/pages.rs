@@ -4511,6 +4511,15 @@ fn settings_shortcuts(ui: &mut Ui) {
 /// Settings › About.
 fn settings_about(app: &mut App, ui: &mut Ui) {
     settings_section(ui, tr!("settings-about"), None, None, |ui| {
+        ui.collapsing(tr!("recaps-licenses"), |ui| {
+            for license in [
+                include_str!("../../assets/wrapped/fonts/OFL-cormorantgaramond.txt"),
+                include_str!("../../assets/wrapped/fonts/OFL-cormorantsc.txt"),
+                include_str!("../../assets/wrapped/fonts/OFL-sourcesans3.txt"),
+            ] {
+                ui.label(license);
+            }
+        });
         // Text can't be selected in the app: the version for a bug report is copied
         // with the button, or a double-click on the row.
         // The bare version, as the bug report's "ytm-rs version" field wants it.

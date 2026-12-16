@@ -1765,6 +1765,7 @@ pub fn install_fonts(ctx: &egui::Context, ui_font: &str, others: &[&str]) {
             *data = Arc::new(FontData { font, ..(**data).clone() });
         }
     }
+    crate::ui::recaps::codex::fonts(&mut defs);
     ctx.set_fonts(defs);
 }
 

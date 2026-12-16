@@ -43,7 +43,7 @@ mod settings_file;
 mod seek_wheel;
 mod shell;
 mod stats;
-mod recaps;
+pub(crate) mod recaps;
 mod shuffle;
 mod titlebar;
 mod volume_wheel;
