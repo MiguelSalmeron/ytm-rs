@@ -4143,21 +4143,42 @@ fn settings_mimusic_cloud(app: &mut App, ui: &mut Ui) {
             ui.label(widgets::ui_text(msg, theme::regular(12.0), theme::text_dim()));
         }
     }
-    if save {
+    if save && !app.mimusic_busy.load(Ordering::Relaxed) {
         let dir = app.backend.data_dir().to_path_buf();
         match crate::mimusic_cloud::Cloud::save_config(&dir, &app.mimusic_url, &app.mimusic_anon, &app.mimusic_google_client) {
             Ok(()) => {
-                app.mimusic = crate::mimusic_cloud::Cloud::load(&dir);
+                if !signed {
+                    app.mimusic = crate::mimusic_cloud::Cloud::load(&dir);
+                } else if let Some(c) = &app.mimusic {
+                    sign_out = c.config.supabase_url != app.mimusic_url.trim().trim_end_matches('/')
+                        || c.config.anon_key != app.mimusic_anon.trim()
+                        || c.config.google_client_id != app.mimusic_google_client.trim();
+                }
                 app.mimusic_msg = Some(tr!("settings-mimusic-saved").to_owned());
             }
             Err(e) => app.mimusic_msg = Some(format!("{e:#}")),
         }
     }
     if sign_out {
-        if let Some(c) = &app.mimusic {
-            c.stop_realtime();
-            c.sign_out_local();
+        if let Some(c) = app.mimusic.take() {
+            let unsigned = c.sign_out_local();
+            app.mimusic = if save { crate::mimusic_cloud::Cloud::load(app.backend.data_dir()) } else { Some(unsigned) };
         }
+        app.stats = Default::default();
+        app.recaps = Default::default();
+        app.mimusic_listen_play = Default::default();
+        app.mimusic_listen_gen = u64::MAX;
+        app.mimusic_listen_track = None;
+        app.mimusic_listen_context = Default::default();
+        app.mimusic_listen_context_name = None;
+        app.mimusic_session_gen = u64::MAX;
+        app.mimusic_session_pushed_at = 0.0;
+        app.mimusic_last_pushed_at_ms = 0;
+        app.mimusic_last_local_play_ms = 0;
+        app.mimusic_presence_state = None;
+        app.mimusic_presence_pushed_at = 0.0;
+        app.mimusic_id_token.clear();
+        super::presence_banner::clear(ui.ctx());
         app.mimusic_realtime_started = false;
         app.mimusic_presence_card = None;
         app.mimusic_presence_active = false;

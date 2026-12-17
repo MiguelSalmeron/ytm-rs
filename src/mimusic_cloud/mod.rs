@@ -4,23 +4,24 @@
 //! with Google ID tokens / access tokens.
 
 mod auth;
-mod recaps;
 mod client;
 mod context;
 mod listen_play;
 mod outbox;
 mod realtime;
+mod recaps;
 
 pub use auth::{AuthTokens, Config, sign_in_with_id_token, sign_out};
 pub use client::{
-    DevicePresence, LastSession, ListenEventDraft, PresenceDraft, fetch_device_presence, fetch_last_session,
-    insert_listen_event, post_rpc, request_pause, upsert_device_presence, upsert_last_session,
+    DevicePresence, LastSession, ListenEventDraft, PresenceDraft, fetch_device_presence, fetch_last_session, insert_listen_event, post_rpc,
+    request_pause, upsert_device_presence, upsert_last_session,
 };
 pub use context::listen_event_context;
 pub use listen_play::{LISTEN_THRESHOLD_MS, ListenPlayAccumulator};
 pub use outbox::{Outbox, PendingSession};
 pub use realtime::PresenceSink;
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -39,6 +40,7 @@ pub struct Cloud {
     data_dir: PathBuf,
     device_id: String,
     tokens: Mutex<Option<AuthTokens>>,
+    refresh_lock: tokio::sync::Mutex<()>,
     outbox: Mutex<Outbox>,
     http: reqwest::Client,
     presence: PresenceSink,
@@ -71,11 +73,6 @@ fn short_stats_err(err: &anyhow::Error) -> String {
     }
 }
 
-fn rpc_unauthorized(err: &anyhow::Error) -> bool {
-    let text = err.to_string();
-    text.contains(" 401 ") || text.contains(" 401:")
-}
-
 impl Cloud {
     pub fn load(data_dir: &Path) -> Option<Arc<Self>> {
         let cfg_path = data_dir.join(CONFIG_FILE);
@@ -90,14 +87,23 @@ impl Cloud {
             google_client_id: saved.google_client_id,
         };
         let tokens = auth::load_tokens(data_dir);
-        let outbox = Outbox::load(data_dir);
+        let outbox = if tokens.is_some() {
+            Outbox::load(data_dir)
+        } else {
+            Outbox::default()
+        };
+        Some(Self::new(data_dir, config, tokens, outbox))
+    }
+
+    fn new(data_dir: &Path, config: Config, tokens: Option<AuthTokens>, outbox: Outbox) -> Arc<Self> {
         let device_id = load_or_create_device_id(data_dir);
         log::info!(target: "MIMUSIC", "device_id={device_id} label={DEVICE_LABEL}");
-        Some(Arc::new(Self {
+        Arc::new(Self {
             config,
             data_dir: data_dir.to_path_buf(),
             device_id,
             tokens: Mutex::new(tokens),
+            refresh_lock: tokio::sync::Mutex::new(()),
             outbox: Mutex::new(outbox),
             http: crate::proxy::apply(reqwest::Client::builder())
                 .user_agent(concat!("ytm-rs/", env!("CARGO_PKG_VERSION")))
@@ -105,7 +111,7 @@ impl Cloud {
                 .unwrap_or_else(|_| reqwest::Client::new()),
             presence: Arc::new(Mutex::new(Vec::new())),
             realtime_stop: Mutex::new(None),
-        }))
+        })
     }
 
     pub fn device_id(&self) -> &str {
@@ -120,10 +126,6 @@ impl Cloud {
     /// Snapshot of rows received via Realtime / initial fetch (may include this device).
     pub fn presence_snapshot(&self) -> Vec<DevicePresence> {
         self.presence.lock().unwrap_or_else(|e| e.into_inner()).clone()
-    }
-
-    pub fn replace_presence(&self, rows: Vec<DevicePresence>) {
-        *self.presence.lock().unwrap_or_else(|e| e.into_inner()) = rows;
     }
 
     /// Write config from Settings (or first-run). Does not sign in.
@@ -150,174 +152,156 @@ impl Cloud {
 
     pub async fn complete_google_id_token(&self, id_token: &str) -> anyhow::Result<()> {
         let tokens = sign_in_with_id_token(&self.http, &self.config, id_token).await?;
+        let mut guard = self.tokens.lock().unwrap();
+        anyhow::ensure!(guard.is_none(), "already signed in");
+        if let Err(e) = std::fs::remove_file(self.data_dir.join(outbox::FILE))
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            return Err(e.into());
+        }
         auth::store_tokens(&self.data_dir, &tokens)?;
-        *self.tokens.lock().unwrap_or_else(|e| e.into_inner()) = Some(tokens);
+        *guard = Some(tokens);
         Ok(())
     }
 
-    pub fn sign_out_local(&self) {
+    pub fn sign_out_local(&self) -> Arc<Self> {
+        self.stop_realtime();
+        *self.tokens.lock().unwrap() = None;
         sign_out(&self.data_dir);
-        *self.tokens.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    }
-
-    /// Push now-playing (or enqueue if offline). `client_updated_at` is Unix millis UTC.
-    pub async fn push_session(&self, session: PendingSession) -> anyhow::Result<bool> {
-        let Some(access) = self.access_token() else {
-            self.outbox.lock().unwrap_or_else(|e| e.into_inner()).set_session(session.clone());
-            self.persist_outbox();
-            return Ok(false);
-        };
-        let access = self.ensure_fresh_token(access.clone()).await.unwrap_or(access);
-        match upsert_last_session(&self.http, &self.config, &access, &session).await {
-            Ok(accepted) => {
-                if !accepted {
-                    // Server has newer; drop pending
-                    let mut ob = self.outbox.lock().unwrap_or_else(|e| e.into_inner());
-                    if ob.session.as_ref().is_some_and(|s| s.client_updated_at_ms <= session.client_updated_at_ms) {
-                        ob.session = None;
-                        drop(ob);
-                        self.persist_outbox();
-                    }
-                }
-                Ok(accepted)
-            }
-            Err(e) => {
-                log::warn!("mimusic session push failed, queued: {e:#}");
-                self.outbox.lock().unwrap_or_else(|e| e.into_inner()).set_session(session);
-                self.persist_outbox();
-                Err(e)
+        self.presence.lock().unwrap().clear();
+        let mut ob = self.outbox.lock().unwrap();
+        *ob = Outbox::default();
+        let path = self.data_dir.join(outbox::FILE);
+        if let Err(e) = std::fs::remove_file(path)
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            log::warn!("mimusic outbox cleanup: {e}");
+            if let Err(e) = ob.save(&self.data_dir) {
+                log::error!("mimusic outbox reset: {e}");
             }
         }
+        Self::new(&self.data_dir, self.config.clone(), None, Outbox::default())
+    }
+
+    fn update_outbox(&self, change: impl FnOnce(&mut Outbox)) -> anyhow::Result<()> {
+        let mut ob = self.outbox.lock().unwrap();
+        anyhow::ensure!(self.signed_in(), "signed out");
+        change(&mut ob);
+        ob.save(&self.data_dir)
+    }
+
+    pub async fn push_session(&self, session: PendingSession) -> anyhow::Result<bool> {
+        let result = self.send_session(&session).await;
+        if result.is_err() {
+            self.update_outbox(|ob| ob.set_session(session))?;
+        } else if self.outbox.lock().unwrap().session.is_some() {
+            self.acknowledge(Some(&session), &Default::default())?;
+        }
+        result
+    }
+
+    async fn send_session(&self, session: &PendingSession) -> anyhow::Result<bool> {
+        self.authed(|token| async move { upsert_last_session(&self.http, &self.config, &token, session).await })
+            .await
+    }
+
+    async fn send_event(&self, event: &ListenEventDraft) -> anyhow::Result<()> {
+        self.authed(|token| async move { insert_listen_event(&self.http, &self.config, &token, event).await })
+            .await
+    }
+
+    pub fn queue_event_offline(&self, draft: ListenEventDraft) -> anyhow::Result<()> {
+        self.update_outbox(|ob| ob.push_event(draft))
     }
 
     pub async fn enqueue_or_send_event(&self, draft: ListenEventDraft) -> anyhow::Result<()> {
-        let Some(access) = self.access_token() else {
-            self.queue_event_offline(draft);
-            return Ok(());
-        };
-        let access = self.ensure_fresh_token(access.clone()).await.unwrap_or(access);
-        match insert_listen_event(&self.http, &self.config, &access, &draft).await {
-            Ok(()) => Ok(()),
-            Err(e) => {
-                log::warn!("mimusic event push failed, queued: {e:#}");
-                self.queue_event_offline(draft);
-                Err(e)
+        self.queue_event_offline(draft.clone())?;
+        self.send_event(&draft).await?;
+        self.acknowledge(None, &HashSet::from([draft.id]))
+    }
+
+    fn acknowledge(&self, session: Option<&PendingSession>, ids: &HashSet<String>) -> anyhow::Result<()> {
+        self.update_outbox(|ob| {
+            if let (Some(sent), Some(pending)) = (session, &ob.session)
+                && pending == sent
+            {
+                ob.session = None;
             }
-        }
+            ob.events.retain(|event| !ids.contains(&event.id));
+        })
     }
 
-    /// Persist a listen to the outbox immediately (app exit / crash-safe path).
-    pub fn queue_event_offline(&self, draft: ListenEventDraft) {
-        self.outbox.lock().unwrap_or_else(|e| e.into_inner()).push_event(draft);
-        self.persist_outbox();
-    }
-
-    /// Update an eligible listen already in the outbox (same id, fresher played_ms).
-    pub fn upsert_event_offline(&self, draft: ListenEventDraft) {
-        self.outbox.lock().unwrap_or_else(|e| e.into_inner()).upsert_event(draft);
-        self.persist_outbox();
-    }
-
-    /// Drain outbox after reconnect / startup.
     pub async fn flush(&self) -> anyhow::Result<()> {
-        let Some(access) = self.access_token() else {
-            return Ok(());
-        };
-        let access = self.ensure_fresh_token(access).await?;
-
-        let (session, events) = {
-            let ob = self.outbox.lock().unwrap_or_else(|e| e.into_inner());
-            (ob.session.clone(), ob.events.clone())
-        };
-
-        if let Some(s) = session {
-            match upsert_last_session(&self.http, &self.config, &access, &s).await {
-                Ok(_) => {
-                    self.outbox.lock().unwrap_or_else(|e| e.into_inner()).session = None;
-                }
-                Err(e) => {
-                    log::warn!("mimusic flush session: {e:#}");
-                    if e.to_string().contains("401") {
-                        let _ = self.refresh_now().await;
-                    }
-                }
+        let snapshot = self.outbox.lock().unwrap().clone();
+        let mut confirmed = None;
+        if let Some(session) = &snapshot.session {
+            match self.send_session(session).await {
+                Ok(_) => confirmed = Some(session),
+                Err(e) => log::warn!("mimusic flush session: {e:#}"),
             }
         }
-
-        let mut kept = Vec::new();
-        let access = self.access_token().unwrap_or(access);
-        for ev in events {
-            match insert_listen_event(&self.http, &self.config, &access, &ev).await {
-                Ok(()) => {}
-                Err(e) => {
-                    log::warn!("mimusic flush event {}: {e:#}", ev.id);
-                    kept.push(ev);
+        let mut ids = HashSet::new();
+        for event in snapshot.events {
+            if !self.signed_in() {
+                break;
+            }
+            match self.send_event(&event).await {
+                Ok(()) => {
+                    ids.insert(event.id);
                 }
+                Err(e) => log::warn!("mimusic flush event {}: {e:#}", event.id),
             }
         }
-        {
-            let mut ob = self.outbox.lock().unwrap_or_else(|e| e.into_inner());
-            ob.events = kept;
+        if confirmed.is_some() || !ids.is_empty() {
+            self.acknowledge(confirmed, &ids)?;
         }
-        self.persist_outbox();
         Ok(())
     }
 
-    /// Fetch remote last_session (kept for Stats / later; presence uses `pull_presence`).
     #[allow(dead_code)]
     pub async fn pull_last_session(&self) -> anyhow::Result<Option<LastSession>> {
-        let Some(access) = self.access_token() else {
-            return Ok(None);
-        };
-        let access = self.ensure_fresh_token(access).await?;
-        match fetch_last_session(&self.http, &self.config, &access).await {
-            Ok(s) => Ok(s),
-            Err(e) if e.to_string().contains("401") => {
-                self.refresh_now().await?;
-                let access = self.access_token().ok_or_else(|| anyhow::anyhow!("not signed in"))?;
-                fetch_last_session(&self.http, &self.config, &access).await
+        self.authed(|token| async move { fetch_last_session(&self.http, &self.config, &token).await })
+            .await
+    }
+
+    async fn authed<T, F>(&self, request: impl Fn(String) -> F) -> anyhow::Result<T>
+    where
+        F: Future<Output = anyhow::Result<T>> + Send,
+    {
+        let mut tokens = self.tokens.lock().unwrap().clone().ok_or_else(|| anyhow::anyhow!("signed out"))?;
+        let expiry = tokens
+            .expires_at
+            .or_else(|| client::jwt_payload(&tokens.access_token)?.get("exp")?.as_i64());
+        if expiry.is_some_and(|exp| exp <= client_now_ms() / 1000 + 60) {
+            tokens = self.refresh_now(&tokens).await?;
+        }
+        match request(tokens.access_token.clone()).await {
+            Err(e) if e.downcast_ref::<reqwest::Error>().and_then(reqwest::Error::status) == Some(reqwest::StatusCode::UNAUTHORIZED) => {
+                let fresh = self.refresh_now(&tokens).await?;
+                request(fresh.access_token).await
             }
-            Err(e) => Err(e),
+            result => result,
         }
     }
 
-    async fn ensure_fresh_token(&self, access: String) -> anyhow::Result<String> {
-        let expires_at = {
-            let guard = self.tokens.lock().unwrap_or_else(|e| e.into_inner());
-            guard.as_ref().and_then(|t| t.expires_at)
-        };
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs() as i64)
-            .unwrap_or(0);
-        // Refresh a minute early when we know expiry.
-        if expires_at.is_some_and(|exp| exp > now + 60) {
-            return Ok(access);
+    async fn refresh_now(&self, stale: &AuthTokens) -> anyhow::Result<AuthTokens> {
+        let _flight = self.refresh_lock.lock().await;
+        let current = self.tokens.lock().unwrap().clone().ok_or_else(|| anyhow::anyhow!("signed out"))?;
+        if current.access_token != stale.access_token || current.refresh_token != stale.refresh_token {
+            return Ok(current);
         }
-        if expires_at.is_none() {
-            return Ok(access);
-        }
-        match self.refresh_now().await {
-            Ok(()) => Ok(self.access_token().unwrap_or(access)),
-            Err(e) => {
-                log::warn!("mimusic token refresh: {e:#}");
-                Ok(access)
-            }
-        }
-    }
-
-    pub async fn refresh_now(&self) -> anyhow::Result<()> {
-        let refresh = {
-            let guard = self.tokens.lock().unwrap_or_else(|e| e.into_inner());
-            guard.as_ref().map(|t| t.refresh_token.clone()).filter(|s| !s.is_empty())
-        };
-        let Some(refresh) = refresh else {
-            anyhow::bail!("no refresh token");
-        };
-        let tokens = auth::refresh_token(&self.http, &self.config, &refresh).await?;
-        auth::store_tokens(&self.data_dir, &tokens)?;
-        *self.tokens.lock().unwrap_or_else(|e| e.into_inner()) = Some(tokens);
-        Ok(())
+        anyhow::ensure!(!current.refresh_token.is_empty(), "no refresh token");
+        let mut fresh = auth::refresh_token(&self.http, &self.config, &current.refresh_token).await?;
+        fresh.user_id = fresh.user_id.or(current.user_id);
+        let mut guard = self.tokens.lock().unwrap();
+        anyhow::ensure!(
+            guard.as_ref().is_some_and(|t| t.refresh_token == stale.refresh_token),
+            "session changed"
+        );
+        let saved = auth::store_tokens(&self.data_dir, &fresh);
+        *guard = Some(fresh.clone());
+        saved?;
+        Ok(fresh)
     }
 
     pub async fn push_presence(&self, mut draft: PresenceDraft) -> anyhow::Result<bool> {
@@ -325,64 +309,53 @@ impl Cloud {
         if draft.device_label.is_empty() {
             draft.device_label = DEVICE_LABEL.into();
         }
-        let Some(access) = self.access_token() else {
-            return Ok(false);
-        };
-        let access = self.ensure_fresh_token(access.clone()).await.unwrap_or(access);
-        match upsert_device_presence(&self.http, &self.config, &access, &draft).await {
-            Ok(ok) => {
-                log::info!(
-                    target: "MIMUSIC",
-                    "upsert_device_presence accepted={ok} device_id={} playing={} video={:?} pos={}",
-                    draft.device_id,
-                    draft.is_playing,
-                    draft.video_id,
-                    draft.position_ms
-                );
-                Ok(ok)
-            }
-            Err(e) => {
-                log::warn!(target: "MIMUSIC", "upsert_device_presence failed: {e:#}");
-                Err(e)
-            }
-        }
+        let draft = &draft;
+        self.authed(|token| async move { upsert_device_presence(&self.http, &self.config, &token, draft).await })
+            .await
     }
 
     pub async fn pull_presence(&self) -> anyhow::Result<Vec<DevicePresence>> {
-        let Some(access) = self.access_token() else {
-            return Ok(Vec::new());
-        };
-        let access = self.ensure_fresh_token(access).await?;
-        let rows = fetch_device_presence(&self.http, &self.config, &access).await?;
-        log::info!(target: "MIMUSIC", "pull_presence rows={} mine={}", rows.len(), self.device_id);
-        self.replace_presence(rows.clone());
+        let rows = self
+            .authed(|token| async move { fetch_device_presence(&self.http, &self.config, &token).await })
+            .await?;
+        let mut sink = self.presence.lock().unwrap();
+        if self.signed_in() {
+            *sink = rows.clone();
+        }
         Ok(rows)
     }
 
     /// `stats_bounds`, `stats_summary`, and `stats_top` / `stats_top_by_device` for one period.
     /// A missing `stats_top_by_device` falls back to `stats_top` filtered by the `devices` map.
     pub async fn load_stats(&self, query: crate::stats::Query) -> Result<crate::stats::Loaded, StatsLoadError> {
-        let Some(access) = self.access_token() else {
+        if !self.signed_in() {
             return Err(StatsLoadError::SignedOut);
-        };
-        let access = self.ensure_fresh_token(access).await.map_err(|e| StatsLoadError::Failed(short_stats_err(&e)))?;
+        }
         let (tz, today) = crate::stats::local_today();
         let Some((from, to)) = crate::stats::period_dates(query.period, today) else {
             return Err(StatsLoadError::Failed("couldn't build the date range".into()));
         };
         let exclude = query.exclude_videos;
-        let dates = crate::stats::Dates { from: &from, to: &to, tz: &tz };
+        let dates = crate::stats::Dates {
+            from: &from,
+            to: &to,
+            tz: &tz,
+        };
         let bounds_body = crate::stats::bounds_params();
         let summary_body = crate::stats::summary_params(dates, exclude);
         let (bounds_text, summary_text) = tokio::join!(
-            self.rpc_text(&access, "stats_bounds", &bounds_body),
-            self.rpc_text(&access, "stats_summary", &summary_body),
+            self.rpc_text("stats_bounds", &bounds_body),
+            self.rpc_text("stats_summary", &summary_body),
         );
-        let summary = crate::stats::parse_summary(&summary_text.map_err(|e| StatsLoadError::Failed(short_stats_err(&e)))?).map_err(StatsLoadError::Failed)?;
-        let account_empty = bounds_text.ok().and_then(|text| crate::stats::parse_bounds(&text).ok()).is_some_and(|b| b.plays <= 0 && b.first_at.is_none());
+        let summary = crate::stats::parse_summary(&summary_text.map_err(|e| StatsLoadError::Failed(short_stats_err(&e)))?)
+            .map_err(StatsLoadError::Failed)?;
+        let account_empty = bounds_text
+            .ok()
+            .and_then(|text| crate::stats::parse_bounds(&text).ok())
+            .is_some_and(|b| b.plays <= 0 && b.first_at.is_none());
         let (songs, artists) = tokio::join!(
-            self.stats_top(&access, "song", dates, exclude, query.device),
-            self.stats_top(&access, "artist", dates, exclude, query.device),
+            self.stats_top("song", dates, exclude, query.device),
+            self.stats_top("artist", dates, exclude, query.device),
         );
         Ok(crate::stats::Loaded {
             summary,
@@ -392,22 +365,25 @@ impl Cloud {
         })
     }
 
-    async fn rpc_text(&self, access: &str, name: &str, body: &serde_json::Value) -> anyhow::Result<String> {
-        match post_rpc(&self.http, &self.config, access, name, body).await {
-            Err(e) if rpc_unauthorized(&e) => {
-                self.refresh_now().await?;
-                let access = self.access_token().ok_or_else(|| anyhow::anyhow!("not signed in"))?;
-                post_rpc(&self.http, &self.config, &access, name, body).await
-            }
-            other => other,
-        }
+    async fn rpc_text(&self, name: &str, body: &serde_json::Value) -> anyhow::Result<String> {
+        self.authed(|token| async move { post_rpc(&self.http, &self.config, &token, name, body).await })
+            .await
     }
 
-    async fn stats_top(&self, access: &str, kind: &str, dates: crate::stats::Dates<'_>, exclude: bool, device: crate::stats::DeviceFilter) -> anyhow::Result<Vec<crate::stats::TopItem>> {
-        use crate::stats::{DeviceFilter, FALLBACK_LIMIT, TOP_LIMIT, canonical_label, filter_top, missing_device_rpc, parse_top, top_by_device_params, top_params};
+    async fn stats_top(
+        &self,
+        kind: &str,
+        dates: crate::stats::Dates<'_>,
+        exclude: bool,
+        device: crate::stats::DeviceFilter,
+    ) -> anyhow::Result<Vec<crate::stats::TopItem>> {
+        use crate::stats::{
+            DeviceFilter, FALLBACK_LIMIT, TOP_LIMIT, canonical_label, filter_top, missing_device_rpc, parse_top, top_by_device_params,
+            top_params,
+        };
         if let Some(label) = canonical_label(device) {
             let body = top_by_device_params(kind, dates, TOP_LIMIT, 0, exclude, Some(label));
-            match self.rpc_text(access, "stats_top_by_device", &body).await {
+            match self.rpc_text("stats_top_by_device", &body).await {
                 Ok(text) => return parse_top(&text).map_err(|e| anyhow::anyhow!(e)),
                 Err(e) if missing_device_rpc(&e.to_string()) => {
                     log::info!(target: "MIMUSIC", "stats_top_by_device missing, filtering stats_top locally");
@@ -417,27 +393,14 @@ impl Cloud {
         }
         let limit = if device == DeviceFilter::All { TOP_LIMIT } else { FALLBACK_LIMIT };
         let body = top_params(kind, dates, limit, 0, exclude);
-        let text = self.rpc_text(access, "stats_top", &body).await?;
+        let text = self.rpc_text("stats_top", &body).await?;
         let rows = parse_top(&text).map_err(|e| anyhow::anyhow!(e))?;
         Ok(filter_top(&rows, device))
     }
 
     pub async fn request_other_pause(&self, other_device_id: &str) -> anyhow::Result<bool> {
-        let Some(access) = self.access_token() else {
-            anyhow::bail!("not signed in");
-        };
-        let access = self.ensure_fresh_token(access).await?;
-        log::info!(target: "MIMUSIC", "request_pause sent target_device_id={other_device_id}");
-        match request_pause(&self.http, &self.config, &access, other_device_id).await {
-            Ok(ok) => {
-                log::info!(target: "MIMUSIC", "request_pause accepted={ok} target_device_id={other_device_id}");
-                Ok(ok)
-            }
-            Err(e) => {
-                log::warn!(target: "MIMUSIC", "request_pause failed: {e:#}");
-                Err(e)
-            }
-        }
+        self.authed(|token| async move { request_pause(&self.http, &self.config, &token, other_device_id).await })
+            .await
     }
 
     /// Begin Realtime (idempotent). Spawn the returned future on the app runtime.
@@ -445,14 +408,14 @@ impl Cloud {
         self: &Arc<Self>,
         wake: impl Fn() + Send + Sync + 'static,
     ) -> Option<impl std::future::Future<Output = ()> + Send + 'static> {
+        let stop = Arc::new(AtomicBool::new(false));
         {
             let mut slot = self.realtime_stop.lock().unwrap_or_else(|e| e.into_inner());
             if slot.is_some() {
                 return None;
             }
-            *slot = Some(Arc::new(AtomicBool::new(false)));
+            *slot = Some(stop.clone());
         }
-        let stop = self.realtime_stop.lock().unwrap_or_else(|e| e.into_inner()).clone().unwrap();
         let cloud = Arc::clone(self);
         let sink = self.presence.clone();
         let config = self.config.clone();
@@ -473,13 +436,6 @@ impl Cloud {
         if let Some(stop) = self.realtime_stop.lock().unwrap_or_else(|e| e.into_inner()).take() {
             stop.store(true, Ordering::Relaxed);
         }
-    }
-
-    fn persist_outbox(&self) {
-        if let Ok(ob) = self.outbox.lock()
-            && let Err(e) = ob.save(&self.data_dir) {
-                log::warn!("mimusic outbox save: {e:#}");
-            }
     }
 }
 
@@ -508,36 +464,7 @@ pub fn client_now_ms() -> i64 {
 
 /// Parse an RFC3339 UTC timestamp (`…Z` or with offset) into Unix millis. Best-effort.
 pub fn parse_rfc3339_ms(s: &str) -> Option<i64> {
-    let s = s.trim();
-    // Fast path for our own formatter: YYYY-MM-DDTHH:MM:SS.mmmZ
-    let (date, rest) = s.split_once('T')?;
-    let mut parts = date.split('-');
-    let y: i32 = parts.next()?.parse().ok()?;
-    let m: u32 = parts.next()?.parse().ok()?;
-    let d: u32 = parts.next()?.parse().ok()?;
-    let time = rest.trim_end_matches('Z');
-    let (hms, frac) = time.split_once('.').map_or((time, "0"), |(a, b)| (a, b));
-    let mut tp = hms.split(':');
-    let hh: u32 = tp.next()?.parse().ok()?;
-    let mm: u32 = tp.next()?.parse().ok()?;
-    let ss: u32 = tp.next()?.parse().ok()?;
-    let millis: u32 = frac.chars().take(3).collect::<String>().parse().unwrap_or(0);
-    let days = days_from_civil(y, m, d)?;
-    let secs = days * 86400 + i64::from(hh) * 3600 + i64::from(mm) * 60 + i64::from(ss);
-    Some(secs * 1000 + i64::from(millis))
-}
-
-fn days_from_civil(y: i32, m: u32, d: u32) -> Option<i64> {
-    if !(1..=12).contains(&m) || !(1..=31).contains(&d) {
-        return None;
-    }
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = if y >= 0 { y } else { y - 399 } / 400;
-    let yoe = (y - era * 400) as u32;
-    let mp = if m > 2 { m - 3 } else { m + 9 };
-    let doy = (153 * mp + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    Some(i64::from(era) * 146097 + i64::from(doe) - 719468)
+    s.trim().parse::<jiff::Timestamp>().ok().map(|t| t.as_millisecond())
 }
 
 pub fn ms_to_rfc3339(ms: i64) -> String {
@@ -611,3 +538,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+#[cfg(test)]
+mod sync_tests;

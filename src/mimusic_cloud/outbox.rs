@@ -1,14 +1,15 @@
 //! Offline queue: pending last_session + listen_events.
 
+use std::io::Write;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
 use super::client::ListenEventDraft;
 
-const FILE: &str = "mimusic_outbox.json";
+pub(super) const FILE: &str = "mimusic_outbox.json";
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PendingSession {
     pub video_id: String,
     pub title: String,
@@ -39,10 +40,26 @@ impl Outbox {
 
     pub fn save(&self, data_dir: &Path) -> anyhow::Result<()> {
         let path = data_dir.join(FILE);
-        let tmp = path.with_extension("json.tmp");
-        std::fs::write(&tmp, serde_json::to_vec_pretty(self)?)?;
-        std::fs::rename(&tmp, &path)?;
-        Ok(())
+        let tmp = data_dir.join(format!("{FILE}.{}.tmp", uuid::Uuid::new_v4()));
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options.open(&tmp)?;
+        let result = (|| -> anyhow::Result<()> {
+            file.write_all(&serde_json::to_vec(self)?)?;
+            file.sync_all()?;
+            drop(file);
+            std::fs::rename(&tmp, path)?;
+            Ok(())
+        })();
+        if result.is_err() {
+            let _ = std::fs::remove_file(tmp);
+        }
+        result
     }
 
     pub fn set_session(&mut self, session: PendingSession) {
@@ -63,14 +80,5 @@ impl Outbox {
             let drop = self.events.len() - MAX;
             self.events.drain(0..drop);
         }
-    }
-
-    /// Insert or replace by `draft.id` (eligible listen keeps updating `played_ms` until flush).
-    pub fn upsert_event(&mut self, draft: ListenEventDraft) {
-        if let Some(slot) = self.events.iter_mut().find(|e| e.id == draft.id) {
-            *slot = draft;
-            return;
-        }
-        self.push_event(draft);
     }
 }

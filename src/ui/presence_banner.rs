@@ -81,8 +81,28 @@ fn cached_card_id() -> Id {
     Id::unique("mimusic-presence-capsule-card")
 }
 
+fn allowed(page: &super::Page, recap: bool, fullscreen: bool, now_playing: bool, settings: bool, hidden: bool) -> bool {
+    use super::Page;
+    !recap && !fullscreen && !now_playing && !settings && !hidden &&
+        matches!(page, Page::Home | Page::Explore | Page::Mood(_) | Page::Library(_) | Page::Search(_) |
+            Page::Album(_) | Page::Artist(_) | Page::Playlist(_) | Page::Stats)
+}
+
+fn visible(app: &App) -> bool {
+    allowed(&app.page, app.recaps.active && matches!(app.page, super::Page::Stats),
+        app.fullscreen, app.np_open, app.settings_open, app.window_hidden)
+}
+
+pub(super) fn clear(ctx: &egui::Context) {
+    ctx.data_mut(|d| {
+        d.remove_temp::<Option<DevicePresence>>(cached_card_id());
+        d.remove_temp::<f32>(Id::unique("mimusic-presence-capsule-last-t"));
+    });
+}
+
 /// Height reserved above the player bar while the capsule is visible (for lifting regular toasts).
 pub(super) fn occupied_height(app: &App, ctx: &egui::Context) -> f32 {
+    if !visible(app) { return 0.0; }
     let want = app.mimusic_presence_active && app.mimusic_presence_card.is_some();
     let vis = if theme::anim_off() {
         if want { 1.0 } else { 0.0 }
@@ -102,6 +122,7 @@ pub(super) fn occupied_height(app: &App, ctx: &egui::Context) -> f32 {
 
 /// Draw the floating presence capsule above the playback bar, if active or fading out.
 pub(super) fn show(app: &mut App, ctx: &egui::Context, now: f64) {
+    if !visible(app) { return; }
     let active = app.mimusic_presence_active && app.mimusic_presence_card.is_some();
     if let Some(card) = app.mimusic_presence_card.clone() {
         ctx.data_mut(|d| d.insert_temp(cached_card_id(), Some(card)));
@@ -130,7 +151,8 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, now: f64) {
         return;
     };
 
-    let live = App::mimusic_presence_is_live(&card);
+    let remaining = App::mimusic_presence_remaining(&card);
+    let live = remaining.is_some();
     let kind = device_kind(&card.device_label);
     let device_name = match kind {
         DeviceKind::Phone => crate::tr!("mimusic-device-phone"),
@@ -158,11 +180,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, now: f64) {
     let thumb = resolve_cover_thumb(app, card.video_id.as_deref());
 
     let screen = ctx.content_rect();
-    let bar_h = if app.fullscreen {
-        0.0
-    } else {
-        app.bar_height()
-    };
+    let bar_h = app.bar_height();
     let slide = if anim_off { 0.0 } else { SLIDE_PX * (1.0 - t) };
     let anchor = pos2(screen.center().x, screen.bottom() - bar_h - BAR_GAP + slide);
     let max_capsule_w = (screen.width() - SCREEN_MARGIN_X * 2.0).max(240.0);
@@ -171,7 +189,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, now: f64) {
     let mut dismiss_clicked = false;
 
     egui::Area::new(Id::unique("mimusic-presence-capsule"))
-        .order(egui::Order::Tooltip)
+        .order(egui::Order::Middle)
         .pivot(Align2::CENTER_BOTTOM)
         .fixed_pos(anchor)
         .interactable(active)
@@ -349,9 +367,8 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, now: f64) {
     } else if active && live && !anim_off {
         // Keep the 3 subtle equalizer bars animating smoothly (~30 fps) while live.
         pace::repaint_after(ctx, Duration::from_millis(33));
-    } else if active {
-        // Re-check 45s live→recent timeout periodically when idle.
-        ctx.request_repaint_after(Duration::from_secs(1));
+    } else if active && let Some(delay) = remaining {
+        ctx.request_repaint_after(delay);
     }
 }
 
@@ -561,6 +578,18 @@ fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_visible_on_main_pages_with_player() {
+        use crate::ui::Page;
+        assert!(allowed(&Page::Home, false, false, false, false, false));
+        assert!(!allowed(&Page::Stats, true, false, false, false, false));
+        assert!(!allowed(&Page::Settings, false, false, false, false, false));
+        assert!(!allowed(&Page::Home, false, true, false, false, false));
+        assert!(!allowed(&Page::Home, false, false, true, false, false));
+        assert!(!allowed(&Page::Home, false, false, false, true, false));
+        assert!(!allowed(&Page::Home, false, false, false, false, true));
+    }
 
     #[test]
     fn device_kind_maps_phone_and_laptop_labels() {

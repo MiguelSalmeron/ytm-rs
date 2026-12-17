@@ -134,6 +134,14 @@ fn is_unknown_column_error(body: &str) -> bool {
             || lower.contains("schema cache"))
 }
 
+async fn response(res: reqwest::Response) -> anyhow::Result<(reqwest::StatusCode, String)> {
+    let status = res.status();
+    if status == reqwest::StatusCode::UNAUTHORIZED {
+        res.error_for_status_ref()?;
+    }
+    Ok((status, res.text().await.unwrap_or_default()))
+}
+
 fn headers(req: reqwest::RequestBuilder, config: &Config, access: &str) -> reqwest::RequestBuilder {
     req.header("apikey", &config.anon_key)
         .header("Authorization", format!("Bearer {access}"))
@@ -159,8 +167,7 @@ pub async fn upsert_last_session(
         "p_client_updated_at": ms_to_rfc3339(session.client_updated_at_ms),
     });
     let res = headers(http.post(&url), config, access).json(&body).send().await?;
-    let status = res.status();
-    let text = res.text().await.unwrap_or_default();
+    let (status, text) = response(res).await?;
     if !status.is_success() {
         anyhow::bail!("upsert_last_session {status}: {text}");
     }
@@ -176,8 +183,7 @@ pub async fn fetch_last_session(
 ) -> anyhow::Result<Option<LastSession>> {
     let url = format!("{}/rest/v1/last_session?select=*&limit=1", config.supabase_url);
     let res = headers(http.get(&url), config, access).send().await?;
-    let status = res.status();
-    let text = res.text().await.unwrap_or_default();
+    let (status, text) = response(res).await?;
     if !status.is_success() {
         anyhow::bail!("fetch last_session {status}: {text}");
     }
@@ -206,9 +212,7 @@ pub async fn insert_listen_event(
             .json(body)
             .send()
             .await?;
-        let status = res.status();
-        let text = res.text().await.unwrap_or_default();
-        Ok((status, text))
+        response(res).await
     }
 
     let body = json!([listen_event_row(&user_id, draft, true)]);
@@ -253,8 +257,7 @@ pub async fn upsert_device_presence(
         "p_client_updated_at": ms_to_rfc3339(p.client_updated_at_ms),
     });
     let res = headers(http.post(&url), config, access).json(&body).send().await?;
-    let status = res.status();
-    let text = res.text().await.unwrap_or_default();
+    let (status, text) = response(res).await?;
     if !status.is_success() {
         anyhow::bail!("upsert_device_presence {status}: {text}");
     }
@@ -268,8 +271,7 @@ pub async fn fetch_device_presence(
 ) -> anyhow::Result<Vec<DevicePresence>> {
     let url = format!("{}/rest/v1/device_presence?select=*", config.supabase_url);
     let res = headers(http.get(&url), config, access).send().await?;
-    let status = res.status();
-    let text = res.text().await.unwrap_or_default();
+    let (status, text) = response(res).await?;
     if !status.is_success() {
         anyhow::bail!("fetch device_presence {status}: {text}");
     }
@@ -280,8 +282,7 @@ pub async fn fetch_device_presence(
 pub async fn post_rpc(http: &reqwest::Client, config: &Config, access: &str, name: &str, body: &serde_json::Value) -> anyhow::Result<String> {
     let url = format!("{}/rest/v1/rpc/{name}", config.supabase_url);
     let res = headers(http.post(&url), config, access).json(body).send().await?;
-    let status = res.status();
-    let text = res.text().await.unwrap_or_default();
+    let (status, text) = response(res).await?;
     if !status.is_success() {
         anyhow::bail!("{name} {status}: {text}");
     }
@@ -297,15 +298,14 @@ pub async fn request_pause(
     let url = format!("{}/rest/v1/rpc/request_pause", config.supabase_url);
     let body = json!({ "p_device_id": device_id });
     let res = headers(http.post(&url), config, access).json(&body).send().await?;
-    let status = res.status();
-    let text = res.text().await.unwrap_or_default();
+    let (status, text) = response(res).await?;
     if !status.is_success() {
         anyhow::bail!("request_pause {status}: {text}");
     }
     Ok(serde_json::from_str(&text).unwrap_or(false))
 }
 
-fn jwt_sub(access: &str) -> Option<String> {
+pub(super) fn jwt_payload(access: &str) -> Option<serde_json::Value> {
     let payload = access.split('.').nth(1)?;
     let pad = (4 - payload.len() % 4) % 4;
     let padded = format!("{payload}{}", "=".repeat(pad));
@@ -314,8 +314,11 @@ fn jwt_sub(access: &str) -> Option<String> {
         .or_else(|_| base64::engine::general_purpose::STANDARD.decode(&padded))
         .or_else(|_| base64::engine::general_purpose::URL_SAFE.decode(&padded))
         .ok()?;
-    let v: serde_json::Value = serde_json::from_slice(&raw).ok()?;
-    v.get("sub")?.as_str().map(str::to_owned)
+    serde_json::from_slice(&raw).ok()
+}
+
+fn jwt_sub(access: &str) -> Option<String> {
+    jwt_payload(access)?.get("sub")?.as_str().map(str::to_owned)
 }
 
 #[cfg(test)]
