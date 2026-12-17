@@ -7,6 +7,10 @@ use crate::backend;
 
 use super::{App, dev_var, notes, updatable};
 
+fn presence_due(previous: Option<(u64, bool)>, current: (u64, bool), elapsed: f64, seek: bool) -> bool {
+    seek || previous != Some(current) || (current.1 && elapsed >= 15.0)
+}
+
 impl App {
     pub(super) fn set_discord_enabled(&mut self, enabled: bool) {
         self.discord_enabled = enabled;
@@ -240,9 +244,8 @@ impl App {
         }
         self.mimusic_ensure_realtime();
         self.mimusic_apply_presence();
-        let presence_force = self.mimusic_session_gen != self.generation;
         self.mimusic_push_session();
-        self.mimusic_push_presence(presence_force);
+        self.mimusic_push_presence(None);
         // MIMUSIC listens use real play time (30 s), independent of scrobble 50 % / 4 min.
         self.mimusic_sync_listens();
         let (lastfm, listenbrainz) = (self.lastfm_user.is_some(), self.listenbrainz_user.is_some());
@@ -317,14 +320,13 @@ impl App {
     }
 
     /// Spec: "sonando" = is_playing and server `updated_at` younger than 45s.
-    pub(super) fn mimusic_presence_is_live(p: &crate::mimusic_cloud::DevicePresence) -> bool {
+    pub(super) fn mimusic_presence_remaining(p: &crate::mimusic_cloud::DevicePresence) -> Option<Duration> {
         if !p.is_playing {
-            return false;
+            return None;
         }
-        let Some(updated) = crate::mimusic_cloud::parse_rfc3339_ms(&p.updated_at) else {
-            return false;
-        };
-        crate::mimusic_cloud::client_now_ms() - updated < 45_000
+        let updated = crate::mimusic_cloud::parse_rfc3339_ms(&p.updated_at)?;
+        let left = updated + 45_000 - crate::mimusic_cloud::client_now_ms();
+        (left > 0).then(|| Duration::from_millis(left as u64))
     }
 
     fn mimusic_presence_key(p: &crate::mimusic_cloud::DevicePresence) -> String {
@@ -349,7 +351,7 @@ impl App {
             if req_ms > self.mimusic_last_local_play_ms && self.playing() {
                 log::info!(target: "MIMUSIC", "request_pause received; pausing local playback");
                 self.audio.send(crate::audio::AudioCmd::Pause);
-                self.mimusic_push_presence(true);
+                self.mimusic_last_local_play_ms = req_ms;
             }
         }
 
@@ -359,7 +361,7 @@ impl App {
             .filter(|p| p.video_id.as_ref().is_some_and(|id| !id.is_empty()))
             .filter(|p| !self.mimusic_presence_dismissed.contains(&Self::mimusic_presence_key(p)))
             .max_by_key(|p| {
-                let live = Self::mimusic_presence_is_live(p);
+                let live = Self::mimusic_presence_remaining(p).is_some();
                 let updated = crate::mimusic_cloud::parse_rfc3339_ms(&p.updated_at).unwrap_or(0);
                 (live, updated)
             })
@@ -396,11 +398,11 @@ impl App {
         if video_id.is_empty() {
             return;
         }
-        let live = Self::mimusic_presence_is_live(&p);
+        let live = Self::mimusic_presence_remaining(&p).is_some();
         let mut at_ms = p.position_ms.max(0) as i64;
         if live {
-            let client = crate::mimusic_cloud::parse_rfc3339_ms(&p.client_updated_at).unwrap_or(0);
-            let elapsed = (crate::mimusic_cloud::client_now_ms() - client).max(0);
+            let client = crate::mimusic_cloud::parse_rfc3339_ms(&p.client_updated_at);
+            let elapsed = client.map_or(0, |ms| (crate::mimusic_cloud::client_now_ms() - ms).max(0));
             at_ms = at_ms.saturating_add(elapsed);
         }
         if let Some(dur) = p.duration_ms.filter(|&d| d > 0) {
@@ -438,31 +440,19 @@ impl App {
                     let _ = cloud.request_other_pause(&other_id).await;
                 });
             }
-            self.mimusic_push_presence(true);
         }
     }
 
-    /// `force`: pause / seek / track change. Otherwise ~15s heartbeat while playing.
-    pub(super) fn mimusic_push_presence(&mut self, force: bool) {
+    pub(super) fn mimusic_push_presence(&mut self, seek: Option<Duration>) {
         let Some(cloud) = self.mimusic.clone().filter(|c| c.signed_in()) else { return };
         let now = crate::unix_secs() as f64;
         let playing = self.playing();
-        if !force {
-            if !playing {
-                return;
-            }
-            if now - self.mimusic_presence_pushed_at < 15.0 {
-                return;
-            }
-        }
-        let Some(t) = self.heard_song() else {
-            if force && !playing {
-                // Paused with no track: still heartbeat stopped state if we had something.
-                return;
-            }
+        let state = (self.generation, playing);
+        if !presence_due(self.mimusic_presence_state, state, now - self.mimusic_presence_pushed_at, seek.is_some()) {
             return;
-        };
-        let pos = self.audio.status.position().as_millis() as i32;
+        }
+        let Some(t) = self.heard_song() else { return };
+        let pos = seek.unwrap_or_else(|| self.audio.status.position()).as_millis() as i32;
         let dur = self.audio.status.duration_ms.load(Ordering::Relaxed) as i32;
         let (context_type, context_id) = self.mimusic_play_context();
         let draft = crate::mimusic_cloud::PresenceDraft {
@@ -478,6 +468,7 @@ impl App {
             context_id,
             client_updated_at_ms: crate::mimusic_cloud::client_now_ms(),
         };
+        self.mimusic_presence_state = Some(state);
         self.mimusic_presence_pushed_at = now;
         self.backend.spawn(async move {
             let _ = cloud.push_presence(draft).await;
@@ -516,8 +507,6 @@ impl App {
             self.mimusic_listen_context = (ct, cid);
             self.mimusic_listen_context_name = cname;
             self.mimusic_listen_track = self.heard_song().cloned();
-            self.mimusic_listen_event_id = None;
-            self.mimusic_listen_outbox_ms = 0;
         } else if self.mimusic_listen_track.is_none() {
             self.mimusic_listen_track = self.heard_song().cloned();
         }
@@ -528,10 +517,6 @@ impl App {
             std::time::Instant::now(),
             crate::mimusic_cloud::client_now_ms(),
         );
-        // Crash-safe: once eligible, keep outbox played_ms fresh until end-of-track flush.
-        if self.mimusic_listen_play.eligible() {
-            self.mimusic_persist_eligible_outbox();
-        }
     }
 
     /// Upload (or outbox) the eligible listen for the generation that just ended.
@@ -539,44 +524,31 @@ impl App {
     fn mimusic_flush_listen_end(&mut self, offline_only: bool) {
         let Some((played_ms, listened_at_ms)) = self.mimusic_listen_play.take_eligible() else {
             self.mimusic_listen_track = None;
-            self.mimusic_listen_event_id = None;
-            self.mimusic_listen_outbox_ms = 0;
             return;
         };
         let Some(t) = self.mimusic_listen_track.take() else {
-            self.mimusic_listen_event_id = None;
-            self.mimusic_listen_outbox_ms = 0;
             return;
         };
+        let Some(cloud) = self.mimusic.clone().filter(|c| c.signed_in()) else { return };
+        let Some(draft) = self.mimusic_listen_draft(&cloud, &t, played_ms, listened_at_ms) else { return };
         if offline_only {
-            self.mimusic_queue_listen_offline(&t, played_ms, listened_at_ms);
+            if let Err(e) = cloud.queue_event_offline(draft) {
+                log::error!("mimusic shutdown: {e:#}");
+            }
         } else {
-            self.mimusic_record_listen(&t, played_ms, listened_at_ms);
+            self.backend.spawn(async move {
+                if let Err(e) = cloud.enqueue_or_send_event(draft).await {
+                    log::warn!("mimusic listen: {e:#}");
+                }
+            });
         }
-        self.mimusic_listen_event_id = None;
-        self.mimusic_listen_outbox_ms = 0;
     }
 
-    /// App close / crash path: eligible listen → outbox with accumulated played_ms.
     pub(super) fn mimusic_persist_listen_on_exit(&mut self) {
         if !self.mimusic.as_ref().is_some_and(|c| c.signed_in()) {
             return;
         }
         self.mimusic_flush_listen_end(true);
-    }
-
-    fn mimusic_persist_eligible_outbox(&mut self) {
-        let Some(cloud) = self.mimusic.clone().filter(|c| c.signed_in()) else { return };
-        let Some(t) = self.mimusic_listen_track.clone() else { return };
-        let played_ms = self.mimusic_listen_play.accumulated_ms() as i32;
-        // Throttle: first eligible write, then about once per accumulated second.
-        if self.mimusic_listen_outbox_ms > 0 && played_ms - self.mimusic_listen_outbox_ms < 1_000 {
-            return;
-        }
-        let Some(listened_at_ms) = self.mimusic_listen_play.listen_started_at_ms() else { return };
-        let Some(draft) = self.mimusic_listen_draft(&cloud, &t, played_ms, listened_at_ms) else { return };
-        cloud.upsert_event_offline(draft);
-        self.mimusic_listen_outbox_ms = played_ms;
     }
 
     /// Fase 1: push last_session on track change and about every 20s while playing.
@@ -613,7 +585,7 @@ impl App {
     }
 
     fn mimusic_listen_draft(
-        &mut self,
+        &self,
         cloud: &crate::mimusic_cloud::Cloud,
         t: &crate::model::Track,
         played_ms: i32,
@@ -623,10 +595,7 @@ impl App {
         if played_ms < crate::mimusic_cloud::LISTEN_THRESHOLD_MS as i32 {
             return None;
         }
-        let id = self
-            .mimusic_listen_event_id
-            .get_or_insert_with(|| uuid::Uuid::new_v4().to_string())
-            .clone();
+        let id = uuid::Uuid::new_v4().to_string();
         let (context_type, context_id) = self.mimusic_listen_context.clone();
         let context_name = self.mimusic_listen_context_name.clone();
         let thumbnail_url = t
@@ -653,22 +622,6 @@ impl App {
             context_name,
             is_video: t.has_video(),
         })
-    }
-
-    fn mimusic_record_listen(&mut self, t: &crate::model::Track, played_ms: i32, listened_at_ms: i64) {
-        let Some(cloud) = self.mimusic.clone().filter(|c| c.signed_in()) else { return };
-        let Some(draft) = self.mimusic_listen_draft(&cloud, t, played_ms, listened_at_ms) else { return };
-        // Keep outbox in sync with final played_ms; network send uses the same id (409-safe).
-        cloud.upsert_event_offline(draft.clone());
-        self.backend.spawn(async move {
-            let _ = cloud.enqueue_or_send_event(draft).await;
-        });
-    }
-
-    fn mimusic_queue_listen_offline(&mut self, t: &crate::model::Track, played_ms: i32, listened_at_ms: i64) {
-        let Some(cloud) = self.mimusic.clone().filter(|c| c.signed_in()) else { return };
-        let Some(draft) = self.mimusic_listen_draft(&cloud, t, played_ms, listened_at_ms) else { return };
-        cloud.upsert_event_offline(draft);
     }
 
     pub(super) fn lastfm_sign_in(&mut self) {
@@ -1165,6 +1118,23 @@ fn tray_click_due(ctx: &egui::Context, at: std::time::Instant, wait: std::time::
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paused_presence_only_sends_changes() {
+        let paused = (7, false);
+        assert!(presence_due(None, paused, 0.0, false));
+        for frame in 0..10_000 {
+            assert!(!presence_due(Some(paused), paused, frame as f64 / 60.0, false));
+        }
+        assert!(presence_due(Some(paused), paused, 0.0, true));
+        assert!(presence_due(Some(paused), (8, false), 0.0, false));
+        let playing = (7, true);
+        assert!(presence_due(Some(paused), playing, 0.0, false));
+        assert!(presence_due(Some(playing), paused, 0.0, false));
+        assert!(!presence_due(Some(playing), playing, 14.9, false));
+        assert!(presence_due(Some(playing), playing, 15.0, false));
+    }
+
 
     /// The repaint delays egui asks the window for after the tray's wake, once an idle app
     /// (paused, in the tray) runs `pass` in the pass that sees the click and the ones after.

@@ -114,13 +114,13 @@ async fn connect_once(
                     Message::Close(_) => anyhow::bail!("realtime close"),
                     _ => continue,
                 };
-                handle_message(&text, sink, wake);
+                handle_message(&text, sink, wake, stop);
             }
         }
     }
 }
 
-fn handle_message(text: &str, sink: &PresenceSink, wake: &impl Fn()) {
+fn handle_message(text: &str, sink: &PresenceSink, wake: &impl Fn(), stop: &std::sync::atomic::AtomicBool) {
     let Ok(v) = serde_json::from_str::<Value>(text) else { return };
     let event = v.get("event").and_then(|e| e.as_str()).unwrap_or("");
     if event != "postgres_changes" {
@@ -150,6 +150,7 @@ fn handle_message(text: &str, sink: &PresenceSink, wake: &impl Fn()) {
         row.pause_requested_at.is_some()
     );
     let mut guard = sink.lock().unwrap_or_else(|e| e.into_inner());
+    if stop.load(std::sync::atomic::Ordering::Relaxed) { return; }
     if let Some(i) = guard.iter().position(|r| r.device_id == row.device_id) {
         guard[i] = row;
     } else {

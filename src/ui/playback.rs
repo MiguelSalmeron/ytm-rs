@@ -1212,7 +1212,7 @@ impl App {
         } else {
             self.audio.send(AudioCmd::Seek(at));
         }
-        self.mimusic_push_presence(true);
+        self.mimusic_push_presence(Some(at));
     }
 
     pub(super) fn toggle(&mut self) {
@@ -1236,7 +1236,6 @@ impl App {
         if !playing {
             self.mimusic_last_local_play_ms = crate::mimusic_cloud::client_now_ms();
         }
-        self.mimusic_push_presence(true);
     }
 
     /// The Shuffle button: on, or off putting the queue back in order (see `Queue::toggle_shuffle`).

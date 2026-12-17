@@ -103,17 +103,14 @@ impl ListenPlayAccumulator {
     }
 
     /// Whether a listen is waiting to be flushed for the current generation.
+    #[cfg(test)]
     pub fn eligible(&self) -> bool {
         self.eligible && !self.consumed
     }
 
+    #[cfg(test)]
     pub fn accumulated_ms(&self) -> i64 {
         self.accumulated_ms
-    }
-
-    /// `listened_at` stamp if play has started (does not consume).
-    pub fn listen_started_at_ms(&self) -> Option<i64> {
-        self.listen_started_at_ms
     }
 
     #[cfg(test)]

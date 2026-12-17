@@ -533,10 +533,6 @@ pub struct App {
     mimusic_listen_play: crate::mimusic_cloud::ListenPlayAccumulator,
     /// Track frozen for the current listen generation (upload on end uses this, not the next song).
     mimusic_listen_track: Option<crate::model::Track>,
-    /// Stable listen_events id while the current generation is eligible (outbox / dedupe).
-    mimusic_listen_event_id: Option<String>,
-    /// Last `played_ms` written to the outbox for the eligible listen (throttle disk writes).
-    mimusic_listen_outbox_ms: i32,
     /// Generation whose playlist context was frozen into `mimusic_listen_context`.
     mimusic_listen_gen: u64,
     /// Live presence card for another device (spec: MIMUSIC presencia en vivo).
@@ -547,6 +543,7 @@ pub struct App {
     mimusic_presence_dismissed: std::collections::HashSet<String>,
     /// App time (s) of last presence upsert.
     mimusic_presence_pushed_at: f64,
+    mimusic_presence_state: Option<(u64, bool)>,
     /// Wall-clock ms of last local play/resume (for pause_requested_at).
     mimusic_last_local_play_ms: i64,
     /// Realtime listener already spawned for this session.
@@ -1286,13 +1283,12 @@ impl App {
             mimusic_listen_context_name: None,
             mimusic_listen_play: Default::default(),
             mimusic_listen_track: None,
-            mimusic_listen_event_id: None,
-            mimusic_listen_outbox_ms: 0,
             mimusic_listen_gen: u64::MAX,
             mimusic_presence_card: None,
             mimusic_presence_active: false,
             mimusic_presence_dismissed: Default::default(),
             mimusic_presence_pushed_at: 0.0,
+            mimusic_presence_state: None,
             mimusic_last_local_play_ms: 0,
             mimusic_realtime_started: false,
             backend,
@@ -2977,7 +2973,7 @@ impl eframe::App for App {
         notes::dialog(self, &ctx);
         shell::suggestions(self, &ctx);
         recognize::inline(self, &ctx);
-        presence_banner::show(self, &ctx, now);
+        if np <= 0.001 { presence_banner::show(self, &ctx, now); }
         shell::toast(self, &ctx, now);
 
         // Full screen may have come or gone this frame, and the buttons go with it.
