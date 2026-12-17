@@ -69,7 +69,7 @@ fn render(data: &Data, images: HashMap<String, Pixels>, slide: usize) -> image::
             ..Default::default()
         },
         |ctx| {
-            Scene::new(data, &photos, slide, true).paint(
+            Scene::for_export(data, &photos, slide, true).paint(
                 &ctx.layer_painter(egui::LayerId::background()),
                 rect,
                 f32::INFINITY,

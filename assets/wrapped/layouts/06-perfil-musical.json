@@ -1,1485 +1,1517 @@
 {
- "schema_version":"1.0",
- "card":6,
- "slug":"06-perfil-musical",
- "units":"px",
- "origin":"top-left",
- "source":"medidas tomadas del HTML aprobado de la propuesta (mimusic-wrapped-codice.pdf), periodo anual",
- "portrait":{
-  "width":1080,
-  "height":1920,
-  "elements":[
+ "schema_version": "1.1",
+ "card": 6,
+ "slug": "06-perfil-musical",
+ "units": "px",
+ "origin": "top-left",
+ "source": "medidas tomadas del HTML aprobado de la propuesta (mimusic-wrapped-codice.pdf), periodo anual",
+ "portrait": {
+  "width": 1080,
+  "height": 1920,
+  "elements": [
    {
-    "id":"background",
-    "type":"image",
-    "rect":{
-     "x":0,
-     "y":0,
-     "w":1080,
-     "h":1920
+    "id": "background",
+    "type": "image",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 1080,
+     "h": 1920
     },
-    "z":0,
-    "layer":"layers/papel_base_mosaico.png",
-    "fit":"tile",
-    "note":"repetir en mosaico; tamaño nativo 1024x1024"
+    "z": 0,
+    "layer": "layers/papel_base_mosaico.png",
+    "fit": "tile",
+    "note": "repetir en mosaico; tamaño nativo 1024x1024"
    },
    {
-    "id":"watermark",
-    "type":"image",
-    "rect":{
-     "x":115,
-     "y":1606,
-     "w":170,
-     "h":209
+    "id": "plate_anatomia",
+    "type": "image",
+    "rect": {
+     "x": 641,
+     "y": 140,
+     "w": 429,
+     "h": 587
     },
-    "z":2,
-    "layer":"layers/filigrana_corno.png",
-    "opacity":0.55,
-    "role":"watermark"
+    "z": 4,
+    "layer": "layers/lamina_leonardo_anatomia.png",
+    "opacity": 0.75,
+    "note": "Lámina anatómica de Leonardo, opacidad 0.75 (antes 0.42); alfa reforzado para mejor contraste."
    },
    {
-    "id":"plate_anatomia",
-    "type":"image",
-    "rect":{
-     "x":641,
-     "y":140,
-     "w":429,
-     "h":587
+    "id": "monochord",
+    "type": "image",
+    "rect": {
+     "x": 124,
+     "y": 331,
+     "w": 817,
+     "h": 550
     },
-    "z":4,
-    "layer":"layers/lamina_leonardo_anatomia.png",
-    "opacity":0.42
+    "z": 5,
+    "layer": "layers/monocordio.png",
+    "accent_layer": "layers/monocordio_accent.png",
+    "accent_color": "accent"
    },
    {
-    "id":"monochord",
-    "type":"image",
-    "rect":{
-     "x":124,
-     "y":331,
-     "w":817,
-     "h":550
+    "id": "monochord_label_1",
+    "type": "text",
+    "rect": {
+     "x": 186,
+     "y": 893,
+     "w": 42,
+     "h": 42
     },
-    "z":5,
-    "layer":"layers/monocordio.png",
-    "accent_layer":"layers/monocordio_accent.png",
-    "accent_color":"accent"
-   },
-   {
-    "id":"monochord_label_1",
-    "type":"text",
-    "rect":{
-     "x":186,
-     "y":893,
-     "w":42,
-     "h":42
-    },
-    "z":6,
-    "color":"sepia",
-    "text":"60",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"center",
-     "tracking_em":0.0
+    "z": 6,
+    "color": "sepia",
+    "text": "60",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 34,
+     "weight": 400,
+     "align": "center",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"monochord_label_2",
-    "type":"text",
-    "rect":{
-     "x":277,
-     "y":893,
-     "w":50,
-     "h":42
+    "id": "monochord_label_2",
+    "type": "text",
+    "rect": {
+     "x": 277,
+     "y": 893,
+     "w": 50,
+     "h": 42
     },
-    "z":6,
-    "color":"sepia",
-    "text":"150",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"center",
-     "tracking_em":0.0
+    "z": 6,
+    "color": "sepia",
+    "text": "150",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 34,
+     "weight": 400,
+     "align": "center",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"monochord_label_3",
-    "type":"text",
-    "rect":{
-     "x":367,
-     "y":893,
-     "w":57,
-     "h":42
+    "id": "monochord_label_3",
+    "type": "text",
+    "rect": {
+     "x": 367,
+     "y": 893,
+     "w": 57,
+     "h": 42
     },
-    "z":6,
-    "color":"sepia",
-    "text":"400",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"center",
-     "tracking_em":0.0
+    "z": 6,
+    "color": "sepia",
+    "text": "400",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 34,
+     "weight": 400,
+     "align": "center",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"monochord_label_4",
-    "type":"text",
-    "rect":{
-     "x":472,
-     "y":893,
-     "w":38,
-     "h":42
+    "id": "monochord_label_4",
+    "type": "text",
+    "rect": {
+     "x": 472,
+     "y": 893,
+     "w": 38,
+     "h": 42
     },
-    "z":6,
-    "color":"sepia",
-    "text":"1k",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"center",
-     "tracking_em":0.0
+    "z": 6,
+    "color": "sepia",
+    "text": "1k",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 34,
+     "weight": 400,
+     "align": "center",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"monochord_label_5",
-    "type":"text",
-    "rect":{
-     "x":565,
-     "y":893,
-     "w":40,
-     "h":42
+    "id": "monochord_label_5",
+    "type": "text",
+    "rect": {
+     "x": 565,
+     "y": 893,
+     "w": 40,
+     "h": 42
     },
-    "z":6,
-    "color":"sepia",
-    "text":"2k",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"center",
-     "tracking_em":0.0
+    "z": 6,
+    "color": "sepia",
+    "text": "2k",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 34,
+     "weight": 400,
+     "align": "center",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"monochord_label_6",
-    "type":"text",
-    "rect":{
-     "x":658,
-     "y":893,
-     "w":43,
-     "h":42
+    "id": "monochord_label_6",
+    "type": "text",
+    "rect": {
+     "x": 658,
+     "y": 893,
+     "w": 43,
+     "h": 42
     },
-    "z":6,
-    "color":"sepia",
-    "text":"4k",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"center",
-     "tracking_em":0.0
+    "z": 6,
+    "color": "sepia",
+    "text": "4k",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 34,
+     "weight": 400,
+     "align": "center",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"monochord_label_7",
-    "type":"text",
-    "rect":{
-     "x":753,
-     "y":893,
-     "w":42,
-     "h":42
+    "id": "monochord_label_7",
+    "type": "text",
+    "rect": {
+     "x": 753,
+     "y": 893,
+     "w": 42,
+     "h": 42
     },
-    "z":6,
-    "color":"sepia",
-    "text":"8k",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"center",
-     "tracking_em":0.0
+    "z": 6,
+    "color": "sepia",
+    "text": "8k",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 34,
+     "weight": 400,
+     "align": "center",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"monochord_label_8",
-    "type":"text",
-    "rect":{
-     "x":843,
-     "y":893,
-     "w":51,
-     "h":42
+    "id": "monochord_label_8",
+    "type": "text",
+    "rect": {
+     "x": 843,
+     "y": 893,
+     "w": 51,
+     "h": 42
     },
-    "z":6,
-    "color":"sepia",
-    "text":"16k",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"center",
-     "tracking_em":0.0
+    "z": 6,
+    "color": "sepia",
+    "text": "16k",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 34,
+     "weight": 400,
+     "align": "center",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"profile_sheet",
-    "type":"image",
-    "rect":{
-     "x":64,
-     "y":1110,
-     "w":950,
-     "h":660
+    "id": "profile_sheet",
+    "type": "image",
+    "rect": {
+     "x": 64,
+     "y": 1110,
+     "w": 950,
+     "h": 660
     },
-    "z":10,
-    "layer":"layers/hoja_crema_horizontal.png",
-    "rotation_deg":-0.6,
-    "fit":"stretch",
-    "shadow":{
-     "dx":2,
-     "dy":3,
-     "blur":0,
-     "color":"shadow",
-     "opacity":0.3
+    "z": 10,
+    "layer": "layers/hoja_crema_horizontal.png",
+    "rotation_deg": -0.6,
+    "fit": "stretch",
+    "shadow": {
+     "dx": 2,
+     "dy": 3,
+     "blur": 0,
+     "color": "shadow",
+     "opacity": 0.3
     },
-    "role":"paper_sheet"
+    "role": "paper_sheet"
    },
    {
-    "id":"sheet_rule",
-    "type":"line",
-    "rect":{
-     "x":124,
-     "y":1576,
-     "w":800,
-     "h":1
+    "id": "sheet_rule",
+    "type": "line",
+    "rect": {
+     "x": 124,
+     "y": 1576,
+     "w": 800,
+     "h": 1
     },
-    "z":16,
-    "color":"sepia",
-    "opacity":0.75
+    "z": 16,
+    "color": "sepia",
+    "opacity": 0.75
    },
    {
-    "id":"leader_1",
-    "type":"line",
-    "rect":{
-     "x":294,
-     "y":1628,
-     "w":519,
-     "h":2
+    "id": "leader_1",
+    "type": "line",
+    "rect": {
+     "x": 294,
+     "y": 1628,
+     "w": 519,
+     "h": 2
     },
-    "z":16,
-    "color":"sepia",
-    "opacity":0.55,
-    "stroke":"dotted"
+    "z": 16,
+    "color": "sepia",
+    "opacity": 0.55,
+    "stroke": "dotted"
    },
    {
-    "id":"leader_2",
-    "type":"line",
-    "rect":{
-     "x":310,
-     "y":1692,
-     "w":543,
-     "h":2
+    "id": "leader_2",
+    "type": "line",
+    "rect": {
+     "x": 310,
+     "y": 1692,
+     "w": 543,
+     "h": 2
     },
-    "z":16,
-    "color":"sepia",
-    "opacity":0.55,
-    "stroke":"dotted"
+    "z": 16,
+    "color": "sepia",
+    "opacity": 0.55,
+    "stroke": "dotted"
    },
    {
-    "id":"kicker",
-    "type":"text",
-    "rect":{
-     "x":64,
-     "y":170,
-     "w":428,
-     "h":43
+    "id": "kicker",
+    "type": "text",
+    "rect": {
+     "x": 64,
+     "y": 128,
+     "w": 413,
+     "h": 46
     },
-    "z":17,
-    "color":"accent",
-    "text":"vi · temperamento",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":36,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.18,
-     "case":"lowercase_smallcaps"
+    "z": 17,
+    "color": "accent",
+    "text": "vi · temperamento",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantSC",
+     "style": "normal",
+     "size_px": 38,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.18,
+     "case": "lowercase_smallcaps"
     }
    },
    {
-    "id":"fig_note",
-    "type":"text",
-    "rect":{
-     "x":90,
-     "y":1000,
-     "w":640,
-     "h":64
+    "id": "sheet_label",
+    "type": "text",
+    "rect": {
+     "x": 117,
+     "y": 1157,
+     "w": 355,
+     "h": 41
     },
-    "z":17,
-    "color":"sepia",
-    "text":"fig. 6 — el monocordio de tus noches: cada puente marca cuánto pesa esa frecuencia",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":28,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0,
-     "line_height":1.15
+    "z": 17,
+    "color": "sepia",
+    "text": "TU PERFIL MUSICAL",
+    "placeholder": true,
+    "font": {
+     "family": "SourceSans3",
+     "style": "normal",
+     "size_px": 34,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.12
     }
    },
    {
-    "id":"sheet_label",
-    "type":"text",
-    "rect":{
-     "x":117,
-     "y":1157,
-     "w":345,
-     "h":40
+    "id": "profile_name",
+    "type": "text",
+    "rect": {
+     "x": 112,
+     "y": 1193,
+     "w": 733,
+     "h": 259
     },
-    "z":17,
-    "color":"sepia",
-    "text":"tu perfil musical",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":30,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.16,
-     "case":"lowercase_smallcaps"
+    "z": 17,
+    "color": "ink",
+    "text": "Noctámbulo\nfiel",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "normal",
+     "size_px": 140,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.0,
+     "line_height": 0.9
+    },
+    "autoshrink": {
+     "enabled": true,
+     "min_size_px": 110,
+     "basis": "ancho del rect",
+     "note": "Títulos largos: bajar size_px hasta min_size_px conservando los saltos de línea; si aún no entra, truncar con elipsis."
+    },
+    "role": "hero"
+   },
+   {
+    "id": "profile_desc",
+    "type": "text",
+    "rect": {
+     "x": 122,
+     "y": 1446,
+     "w": 780,
+     "h": 103
+    },
+    "z": 17,
+    "color": "sepia",
+    "text": "Escuchás más entre las 10 PM y la 1 AM y volvés siempre a las mismas canciones.",
+    "placeholder": true,
+    "font": {
+     "family": "SourceSans3",
+     "style": "normal",
+     "size_px": 35,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0,
+     "line_height": 1.15
     }
    },
    {
-    "id":"profile_name",
-    "type":"text",
-    "rect":{
-     "x":112,
-     "y":1193,
-     "w":733,
-     "h":259
+    "id": "row_peak_label",
+    "type": "text",
+    "rect": {
+     "x": 124,
+     "y": 1603,
+     "w": 175,
+     "h": 54
     },
-    "z":17,
-    "color":"ink",
-    "text":"Noctámbulo\nfiel",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"normal",
-     "size_px":140,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.0,
-     "line_height":0.9
+    "z": 17,
+    "color": "ink",
+    "text": "Hora pico",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "normal",
+     "size_px": 44,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"profile_desc",
-    "type":"text",
-    "rect":{
-     "x":122,
-     "y":1446,
-     "w":780,
-     "h":103
+    "id": "row_peak_value",
+    "type": "text",
+    "rect": {
+     "x": 827,
+     "y": 1596,
+     "w": 131,
+     "h": 68
     },
-    "z":17,
-    "color":"sepia",
-    "text":"Escuchás más entre las 10 PM y la 1 AM y volvés siempre a las mismas canciones.",
-    "placeholder":true,
-    "font":{
-     "family":"SourceSans3",
-     "style":"normal",
-     "size_px":35,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0,
-     "line_height":1.15
+    "z": 17,
+    "color": "ink",
+    "text": "11 PM",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "normal",
+     "size_px": 56,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"row_peak_label",
-    "type":"text",
-    "rect":{
-     "x":124,
-     "y":1603,
-     "w":189,
-     "h":50
+    "id": "row_repeat_label",
+    "type": "text",
+    "rect": {
+     "x": 124,
+     "y": 1667,
+     "w": 191,
+     "h": 54
     },
-    "z":17,
-    "color":"ink",
-    "text":"Hora pico",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"normal",
-     "size_px":40,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "color": "ink",
+    "text": "Repetición",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "normal",
+     "size_px": 44,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"row_peak_value",
-    "type":"text",
-    "rect":{
-     "x":827,
-     "y":1596,
-     "w":129,
-     "h":49
+    "id": "row_repeat_value",
+    "type": "text",
+    "rect": {
+     "x": 867,
+     "y": 1660,
+     "w": 83,
+     "h": 68
     },
-    "z":17,
-    "color":"ink",
-    "text":"11 PM",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"normal",
-     "size_px":40,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "color": "accent",
+    "text": "alta",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "normal",
+     "size_px": 56,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"row_repeat_label",
-    "type":"text",
-    "rect":{
-     "x":124,
-     "y":1667,
-     "w":203,
-     "h":50
+    "id": "header_wordmark",
+    "type": "text",
+    "rect": {
+     "x": 146,
+     "y": 24,
+     "w": 233,
+     "h": 63
     },
-    "z":17,
-    "color":"ink",
-    "text":"Repetición",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"normal",
-     "size_px":40,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 30,
+    "color": "ink",
+    "text": "mimusic",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantSC",
+     "style": "normal",
+     "size_px": 52,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.16,
+     "case": "lowercase_smallcaps"
     }
    },
    {
-    "id":"row_repeat_value",
-    "type":"text",
-    "rect":{
-     "x":867,
-     "y":1660,
-     "w":90,
-     "h":49
+    "id": "header_period",
+    "type": "text",
+    "rect": {
+     "x": 473,
+     "y": 35,
+     "w": 543,
+     "h": 41
     },
-    "z":17,
-    "color":"accent",
-    "text":"alta",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"normal",
-     "size_px":40,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 30,
+    "color": "sepia",
+    "text": "WRAPPED ANUAL · MMXXVI · LADO B",
+    "placeholder": true,
+    "font": {
+     "family": "SourceSans3",
+     "style": "normal",
+     "size_px": 34,
+     "weight": 600,
+     "align": "right",
+     "tracking_em": 0.02
+    },
+    "binding": "period.head",
+    "role": "edition_label"
+   },
+   {
+    "id": "footer_folio",
+    "type": "text",
+    "rect": {
+     "x": 64,
+     "y": 1840,
+     "w": 219,
+     "h": 43
+    },
+    "z": 30,
+    "color": "sepia",
+    "text": "fol. 6 · lado B / 10",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 35,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"header_wordmark",
-    "type":"text",
-    "rect":{
-     "x":64,
-     "y":52,
-     "w":324,
-     "h":41
+    "id": "progress_baseline",
+    "type": "line",
+    "rect": {
+     "x": 64,
+     "y": 108,
+     "w": 952,
+     "h": 1
     },
-    "z":30,
-    "color":"ink",
-    "text":"mimusic",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":34,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.32,
-     "case":"lowercase_smallcaps"
-    }
+    "z": 30,
+    "color": "sepia",
+    "opacity": 0.7
    },
    {
-    "id":"header_period",
-    "type":"text",
-    "rect":{
-     "x":396,
-     "y":58,
-     "w":620,
-     "h":33
+    "id": "progress_tick_01",
+    "type": "shape",
+    "rect": {
+     "x": 64,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":30,
-    "color":"sepia",
-    "text":"wrapped anual · mmxxvi · lado b",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":27,
-     "weight":400,
-     "align":"right",
-     "tracking_em":0.16,
-     "case":"lowercase_smallcaps"
-    },
-    "binding":"period.head"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"footer_folio",
-    "type":"text",
-    "rect":{
-     "x":64,
-     "y":1832,
-     "w":444,
-     "h":41
+    "id": "progress_tick_02",
+    "type": "shape",
+    "rect": {
+     "x": 170,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":30,
-    "color":"sepia",
-    "text":"fol. 6 · lado B / 10",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
-    }
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"footer_share",
-    "type":"text",
-    "rect":{
-     "x":756,
-     "y":1838,
-     "w":260,
-     "h":34
+    "id": "progress_tick_03",
+    "type": "shape",
+    "rect": {
+     "x": 275,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":30,
-    "color":"accent",
-    "text":"compartir ↗",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":28,
-     "weight":600,
-     "align":"right",
-     "tracking_em":0.16,
-     "case":"lowercase_smallcaps"
-    },
-    "underline":true
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_baseline",
-    "type":"line",
-    "rect":{
-     "x":64,
-     "y":126,
-     "w":952,
-     "h":1
+    "id": "progress_tick_04",
+    "type": "shape",
+    "rect": {
+     "x": 381,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":30,
-    "color":"sepia",
-    "opacity":0.7
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_01",
-    "type":"shape",
-    "rect":{
-     "x":64,
-     "y":115,
-     "w":1.5,
-     "h":11
+    "id": "progress_tick_05",
+    "type": "shape",
+    "rect": {
+     "x": 486,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_02",
-    "type":"shape",
-    "rect":{
-     "x":170,
-     "y":115,
-     "w":1.5,
-     "h":11
+    "id": "progress_tick_06",
+    "type": "shape",
+    "rect": {
+     "x": 592,
+     "y": 86,
+     "w": 3,
+     "h": 22
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_03",
-    "type":"shape",
-    "rect":{
-     "x":275,
-     "y":115,
-     "w":1.5,
-     "h":11
+    "id": "progress_tick_07",
+    "type": "shape",
+    "rect": {
+     "x": 697,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_04",
-    "type":"shape",
-    "rect":{
-     "x":381,
-     "y":115,
-     "w":1.5,
-     "h":11
+    "id": "progress_tick_08",
+    "type": "shape",
+    "rect": {
+     "x": 803,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_05",
-    "type":"shape",
-    "rect":{
-     "x":486,
-     "y":115,
-     "w":1.5,
-     "h":11
+    "id": "progress_tick_09",
+    "type": "shape",
+    "rect": {
+     "x": 908,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_06",
-    "type":"shape",
-    "rect":{
-     "x":592,
-     "y":104,
-     "w":3,
-     "h":22
+    "id": "progress_tick_10",
+    "type": "shape",
+    "rect": {
+     "x": 1014,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_07",
-    "type":"shape",
-    "rect":{
-     "x":697,
-     "y":115,
-     "w":1.5,
-     "h":11
+    "id": "header_logo",
+    "type": "image",
+    "rect": {
+     "x": 64,
+     "y": 24,
+     "w": 64,
+     "h": 64
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 30,
+    "layer": "layers/logo_mimusic.png",
+    "fit": "contain",
+    "role": "brand_logo",
+    "note": "Isotipo oficial MIMUSIC «Pulso Mi» (SVG maestro del repo ytm-rs, commit «Branding: Pulso Mi logo»), en monocromo tinta #2C221E con los anillos y el play calados. Ya viene teñido: no volver a teñir."
    },
    {
-    "id":"progress_tick_08",
-    "type":"shape",
-    "rect":{
-     "x":803,
-     "y":115,
-     "w":1.5,
-     "h":11
+    "id": "footer_brand",
+    "type": "text",
+    "rect": {
+     "x": 639,
+     "y": 1841,
+     "w": 377,
+     "h": 41
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 30,
+    "color": "sepia",
+    "text": "MIMUSIC · WRAPPED",
+    "role": "brand_seal",
+    "export_emphasis": true,
+    "font": {
+     "family": "SourceSans3",
+     "style": "normal",
+     "size_px": 34,
+     "weight": 600,
+     "align": "right",
+     "tracking_em": 0.14
+    },
+    "note": "Sello de marca del pie (reemplaza a «COMPARTIR ↗»). En modo export/Stories se refuerza: ver tokens.json → export_mode."
    },
    {
-    "id":"progress_tick_09",
-    "type":"shape",
-    "rect":{
-     "x":908,
-     "y":115,
-     "w":1.5,
-     "h":11
+    "id": "footer_logo",
+    "type": "image",
+    "rect": {
+     "x": 587,
+     "y": 1842,
+     "w": 40,
+     "h": 40
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
-   },
-   {
-    "id":"progress_tick_10",
-    "type":"shape",
-    "rect":{
-     "x":1014,
-     "y":115,
-     "w":1.5,
-     "h":11
-    },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 30,
+    "layer": "layers/logo_mimusic.png",
+    "fit": "contain",
+    "opacity": 0.85,
+    "role": "brand_logo",
+    "export_emphasis": true
    }
   ]
  },
- "landscape":{
-  "width":1920,
-  "height":1080,
-  "elements":[
+ "landscape": {
+  "width": 1920,
+  "height": 1080,
+  "elements": [
    {
-    "id":"background",
-    "type":"image",
-    "rect":{
-     "x":0,
-     "y":0,
-     "w":1920,
-     "h":1080
+    "id": "background",
+    "type": "image",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080
     },
-    "z":0,
-    "layer":"layers/papel_base_mosaico.png",
-    "fit":"tile",
-    "note":"repetir en mosaico; tamaño nativo 1024x1024"
+    "z": 0,
+    "layer": "layers/papel_base_mosaico.png",
+    "fit": "tile",
+    "note": "repetir en mosaico; tamaño nativo 1024x1024"
    },
    {
-    "id":"watermark",
-    "type":"image",
-    "rect":{
-     "x":89,
-     "y":625,
-     "w":142,
-     "h":174
+    "id": "watermark",
+    "type": "image",
+    "rect": {
+     "x": 89,
+     "y": 625,
+     "w": 142,
+     "h": 174
     },
-    "z":2,
-    "layer":"layers/filigrana_corno.png",
-    "opacity":0.55,
-    "role":"watermark"
+    "z": 2,
+    "layer": "layers/filigrana_corno.png",
+    "opacity": 0.55,
+    "role": "watermark"
    },
    {
-    "id":"plate_anatomia",
-    "type":"image",
-    "rect":{
-     "x":601,
-     "y":110,
-     "w":379,
-     "h":518
+    "id": "plate_anatomia",
+    "type": "image",
+    "rect": {
+     "x": 601,
+     "y": 110,
+     "w": 379,
+     "h": 518
     },
-    "z":4,
-    "layer":"layers/lamina_leonardo_anatomia.png",
-    "opacity":0.4
+    "z": 4,
+    "layer": "layers/lamina_leonardo_anatomia.png",
+    "opacity": 0.7
    },
    {
-    "id":"monochord",
-    "type":"image",
-    "rect":{
-     "x":121,
-     "y":248,
-     "w":744,
-     "h":501
+    "id": "monochord",
+    "type": "image",
+    "rect": {
+     "x": 121,
+     "y": 248,
+     "w": 744,
+     "h": 501
     },
-    "z":5,
-    "layer":"layers/monocordio.png",
-    "accent_layer":"layers/monocordio_accent.png",
-    "accent_color":"accent"
+    "z": 5,
+    "layer": "layers/monocordio.png",
+    "accent_layer": "layers/monocordio_accent.png",
+    "accent_color": "accent"
    },
    {
-    "id":"monochord_label_1",
-    "type":"text",
-    "rect":{
-     "x":177,
-     "y":760,
-     "w":40,
-     "h":42
+    "id": "monochord_label_1",
+    "type": "text",
+    "rect": {
+     "x": 177,
+     "y": 760,
+     "w": 40,
+     "h": 42
     },
-    "z":6,
-    "color":"sepia",
-    "text":"60",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"center",
-     "tracking_em":0.0
+    "z": 6,
+    "color": "sepia",
+    "text": "60",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 34,
+     "weight": 400,
+     "align": "center",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"monochord_label_2",
-    "type":"text",
-    "rect":{
-     "x":259,
-     "y":760,
-     "w":47,
-     "h":42
+    "id": "monochord_label_2",
+    "type": "text",
+    "rect": {
+     "x": 259,
+     "y": 760,
+     "w": 47,
+     "h": 42
     },
-    "z":6,
-    "color":"sepia",
-    "text":"150",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"center",
-     "tracking_em":0.0
+    "z": 6,
+    "color": "sepia",
+    "text": "150",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 34,
+     "weight": 400,
+     "align": "center",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"monochord_label_3",
-    "type":"text",
-    "rect":{
-     "x":342,
-     "y":760,
-     "w":53,
-     "h":42
+    "id": "monochord_label_3",
+    "type": "text",
+    "rect": {
+     "x": 342,
+     "y": 760,
+     "w": 53,
+     "h": 42
     },
-    "z":6,
-    "color":"sepia",
-    "text":"400",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"center",
-     "tracking_em":0.0
+    "z": 6,
+    "color": "sepia",
+    "text": "400",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 34,
+     "weight": 400,
+     "align": "center",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"monochord_label_4",
-    "type":"text",
-    "rect":{
-     "x":437,
-     "y":760,
-     "w":36,
-     "h":42
+    "id": "monochord_label_4",
+    "type": "text",
+    "rect": {
+     "x": 437,
+     "y": 760,
+     "w": 36,
+     "h": 42
     },
-    "z":6,
-    "color":"sepia",
-    "text":"1k",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"center",
-     "tracking_em":0.0
+    "z": 6,
+    "color": "sepia",
+    "text": "1k",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 34,
+     "weight": 400,
+     "align": "center",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"monochord_label_5",
-    "type":"text",
-    "rect":{
-     "x":522,
-     "y":760,
-     "w":38,
-     "h":42
+    "id": "monochord_label_5",
+    "type": "text",
+    "rect": {
+     "x": 522,
+     "y": 760,
+     "w": 38,
+     "h": 42
     },
-    "z":6,
-    "color":"sepia",
-    "text":"2k",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"center",
-     "tracking_em":0.0
+    "z": 6,
+    "color": "sepia",
+    "text": "2k",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 34,
+     "weight": 400,
+     "align": "center",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"monochord_label_6",
-    "type":"text",
-    "rect":{
-     "x":606,
-     "y":760,
-     "w":41,
-     "h":42
+    "id": "monochord_label_6",
+    "type": "text",
+    "rect": {
+     "x": 606,
+     "y": 760,
+     "w": 41,
+     "h": 42
     },
-    "z":6,
-    "color":"sepia",
-    "text":"4k",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"center",
-     "tracking_em":0.0
+    "z": 6,
+    "color": "sepia",
+    "text": "4k",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 34,
+     "weight": 400,
+     "align": "center",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"monochord_label_7",
-    "type":"text",
-    "rect":{
-     "x":693,
-     "y":760,
-     "w":40,
-     "h":42
+    "id": "monochord_label_7",
+    "type": "text",
+    "rect": {
+     "x": 693,
+     "y": 760,
+     "w": 40,
+     "h": 42
     },
-    "z":6,
-    "color":"sepia",
-    "text":"8k",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"center",
-     "tracking_em":0.0
+    "z": 6,
+    "color": "sepia",
+    "text": "8k",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 34,
+     "weight": 400,
+     "align": "center",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"monochord_label_8",
-    "type":"text",
-    "rect":{
-     "x":776,
-     "y":760,
-     "w":48,
-     "h":42
+    "id": "monochord_label_8",
+    "type": "text",
+    "rect": {
+     "x": 776,
+     "y": 760,
+     "w": 48,
+     "h": 42
     },
-    "z":6,
-    "color":"sepia",
-    "text":"16k",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"center",
-     "tracking_em":0.0
+    "z": 6,
+    "color": "sepia",
+    "text": "16k",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 34,
+     "weight": 400,
+     "align": "center",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"profile_sheet",
-    "type":"image",
-    "rect":{
-     "x":1000,
-     "y":170,
-     "w":840,
-     "h":720
+    "id": "profile_sheet",
+    "type": "image",
+    "rect": {
+     "x": 1000,
+     "y": 170,
+     "w": 840,
+     "h": 720
     },
-    "z":10,
-    "layer":"layers/hoja_crema_horizontal.png",
-    "rotation_deg":-0.6,
-    "fit":"stretch",
-    "shadow":{
-     "dx":2,
-     "dy":3,
-     "blur":0,
-     "color":"shadow",
-     "opacity":0.3
+    "z": 10,
+    "layer": "layers/hoja_crema_horizontal.png",
+    "rotation_deg": -0.6,
+    "fit": "stretch",
+    "shadow": {
+     "dx": 2,
+     "dy": 3,
+     "blur": 0,
+     "color": "shadow",
+     "opacity": 0.3
     },
-    "role":"paper_sheet"
+    "role": "paper_sheet"
    },
    {
-    "id":"sheet_rule",
-    "type":"line",
-    "rect":{
-     "x":1059,
-     "y":592,
-     "w":700,
-     "h":1
+    "id": "sheet_rule",
+    "type": "line",
+    "rect": {
+     "x": 1059,
+     "y": 592,
+     "w": 700,
+     "h": 1
     },
-    "z":16,
-    "color":"sepia",
-    "opacity":0.75
+    "z": 16,
+    "color": "sepia",
+    "opacity": 0.75
    },
    {
-    "id":"leader_1",
-    "type":"line",
-    "rect":{
-     "x":1229,
-     "y":643,
-     "w":419,
-     "h":2
+    "id": "leader_1",
+    "type": "line",
+    "rect": {
+     "x": 1229,
+     "y": 643,
+     "w": 419,
+     "h": 2
     },
-    "z":16,
-    "color":"sepia",
-    "opacity":0.55,
-    "stroke":"dotted"
+    "z": 16,
+    "color": "sepia",
+    "opacity": 0.55,
+    "stroke": "dotted"
    },
    {
-    "id":"leader_2",
-    "type":"line",
-    "rect":{
-     "x":1245,
-     "y":706,
-     "w":443,
-     "h":2
+    "id": "leader_2",
+    "type": "line",
+    "rect": {
+     "x": 1245,
+     "y": 706,
+     "w": 443,
+     "h": 2
     },
-    "z":16,
-    "color":"sepia",
-    "opacity":0.55,
-    "stroke":"dotted"
+    "z": 16,
+    "color": "sepia",
+    "opacity": 0.55,
+    "stroke": "dotted"
    },
    {
-    "id":"kicker",
-    "type":"text",
-    "rect":{
-     "x":80,
-     "y":140,
-     "w":362,
-     "h":37
+    "id": "kicker",
+    "type": "text",
+    "rect": {
+     "x": 80,
+     "y": 140,
+     "w": 362,
+     "h": 37
     },
-    "z":17,
-    "color":"accent",
-    "text":"vi · temperamento",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":30,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.18,
-     "case":"lowercase_smallcaps"
+    "z": 17,
+    "color": "accent",
+    "text": "vi · temperamento",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantSC",
+     "style": "normal",
+     "size_px": 30,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.18,
+     "case": "lowercase_smallcaps"
     }
    },
    {
-    "id":"fig_note",
-    "type":"text",
-    "rect":{
-     "x":100,
-     "y":890,
-     "w":600,
-     "h":34
+    "id": "fig_note",
+    "type": "text",
+    "rect": {
+     "x": 100,
+     "y": 890,
+     "w": 600,
+     "h": 34
     },
-    "z":17,
-    "color":"sepia",
-    "text":"fig. 6 — el monocordio de tus noches",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":28,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0,
-     "line_height":1.15
+    "z": 17,
+    "color": "sepia",
+    "text": "fig. 6 — el monocordio de tus noches",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 28,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0,
+     "line_height": 1.15
     }
    },
    {
-    "id":"sheet_label",
-    "type":"text",
-    "rect":{
-     "x":1053,
-     "y":217,
-     "w":345,
-     "h":40
+    "id": "sheet_label",
+    "type": "text",
+    "rect": {
+     "x": 1053,
+     "y": 217,
+     "w": 345,
+     "h": 40
     },
-    "z":17,
-    "color":"sepia",
-    "text":"tu perfil musical",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":30,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.16,
-     "case":"lowercase_smallcaps"
+    "z": 17,
+    "color": "sepia",
+    "text": "tu perfil musical",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantSC",
+     "style": "normal",
+     "size_px": 30,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.16,
+     "case": "lowercase_smallcaps"
     }
    },
    {
-    "id":"profile_name",
-    "type":"text",
-    "rect":{
-     "x":1047,
-     "y":254,
-     "w":634,
-     "h":222
+    "id": "profile_name",
+    "type": "text",
+    "rect": {
+     "x": 1047,
+     "y": 254,
+     "w": 634,
+     "h": 222
     },
-    "z":17,
-    "color":"ink",
-    "text":"Noctámbulo\nfiel",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"normal",
-     "size_px":120,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.0,
-     "line_height":0.9
+    "z": 17,
+    "color": "ink",
+    "text": "Noctámbulo\nfiel",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "normal",
+     "size_px": 120,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.0,
+     "line_height": 0.9
+    },
+    "role": "hero"
+   },
+   {
+    "id": "profile_desc",
+    "type": "text",
+    "rect": {
+     "x": 1057,
+     "y": 472,
+     "w": 680,
+     "h": 91
+    },
+    "z": 17,
+    "color": "sepia",
+    "text": "Escuchás más entre las 10 PM y la 1 AM y volvés siempre a las mismas canciones.",
+    "placeholder": true,
+    "font": {
+     "family": "SourceSans3",
+     "style": "normal",
+     "size_px": 31,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0,
+     "line_height": 1.15
     }
    },
    {
-    "id":"profile_desc",
-    "type":"text",
-    "rect":{
-     "x":1057,
-     "y":472,
-     "w":680,
-     "h":91
+    "id": "row_peak_label",
+    "type": "text",
+    "rect": {
+     "x": 1059,
+     "y": 617,
+     "w": 189,
+     "h": 50
     },
-    "z":17,
-    "color":"sepia",
-    "text":"Escuchás más entre las 10 PM y la 1 AM y volvés siempre a las mismas canciones.",
-    "placeholder":true,
-    "font":{
-     "family":"SourceSans3",
-     "style":"normal",
-     "size_px":31,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0,
-     "line_height":1.15
+    "z": 17,
+    "color": "ink",
+    "text": "Hora pico",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "normal",
+     "size_px": 40,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"row_peak_label",
-    "type":"text",
-    "rect":{
-     "x":1059,
-     "y":617,
-     "w":189,
-     "h":50
+    "id": "row_peak_value",
+    "type": "text",
+    "rect": {
+     "x": 1662,
+     "y": 612,
+     "w": 129,
+     "h": 49
     },
-    "z":17,
-    "color":"ink",
-    "text":"Hora pico",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"normal",
-     "size_px":40,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "color": "ink",
+    "text": "11 PM",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "normal",
+     "size_px": 40,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"row_peak_value",
-    "type":"text",
-    "rect":{
-     "x":1662,
-     "y":612,
-     "w":129,
-     "h":49
+    "id": "row_repeat_label",
+    "type": "text",
+    "rect": {
+     "x": 1060,
+     "y": 681,
+     "w": 203,
+     "h": 50
     },
-    "z":17,
-    "color":"ink",
-    "text":"11 PM",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"normal",
-     "size_px":40,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "color": "ink",
+    "text": "Repetición",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "normal",
+     "size_px": 40,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"row_repeat_label",
-    "type":"text",
-    "rect":{
-     "x":1060,
-     "y":681,
-     "w":203,
-     "h":50
+    "id": "row_repeat_value",
+    "type": "text",
+    "rect": {
+     "x": 1702,
+     "y": 676,
+     "w": 90,
+     "h": 49
     },
-    "z":17,
-    "color":"ink",
-    "text":"Repetición",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"normal",
-     "size_px":40,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "color": "accent",
+    "text": "alta",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "normal",
+     "size_px": 40,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"row_repeat_value",
-    "type":"text",
-    "rect":{
-     "x":1702,
-     "y":676,
-     "w":90,
-     "h":49
+    "id": "header_wordmark",
+    "type": "text",
+    "rect": {
+     "x": 138,
+     "y": 40,
+     "w": 164,
+     "h": 37
     },
-    "z":17,
-    "color":"accent",
-    "text":"alta",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"normal",
-     "size_px":40,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 30,
+    "color": "ink",
+    "text": "mimusic",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantSC",
+     "style": "normal",
+     "size_px": 30,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.32,
+     "case": "lowercase_smallcaps"
     }
    },
    {
-    "id":"header_wordmark",
-    "type":"text",
-    "rect":{
-     "x":80,
-     "y":40,
-     "w":324,
-     "h":37
+    "id": "header_period",
+    "type": "text",
+    "rect": {
+     "x": 1346,
+     "y": 46,
+     "w": 494,
+     "h": 32
     },
-    "z":30,
-    "color":"ink",
-    "text":"mimusic",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":30,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.32,
-     "case":"lowercase_smallcaps"
+    "z": 30,
+    "color": "sepia",
+    "text": "WRAPPED ANUAL · MMXXVI · LADO B",
+    "placeholder": true,
+    "font": {
+     "family": "SourceSans3",
+     "style": "normal",
+     "size_px": 26,
+     "weight": 600,
+     "align": "right",
+     "tracking_em": 0.12
+    },
+    "binding": "period.head",
+    "role": "edition_label"
+   },
+   {
+    "id": "footer_folio",
+    "type": "text",
+    "rect": {
+     "x": 80,
+     "y": 1014,
+     "w": 444,
+     "h": 34
+    },
+    "z": 30,
+    "color": "sepia",
+    "text": "fol. 6 · lado B / 10",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 28,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"header_period",
-    "type":"text",
-    "rect":{
-     "x":1220,
-     "y":46,
-     "w":620,
-     "h":29
+    "id": "progress_baseline",
+    "type": "line",
+    "rect": {
+     "x": 80,
+     "y": 106,
+     "w": 1760,
+     "h": 1
     },
-    "z":30,
-    "color":"sepia",
-    "text":"wrapped anual · mmxxvi · lado b",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":24,
-     "weight":400,
-     "align":"right",
-     "tracking_em":0.16,
-     "case":"lowercase_smallcaps"
-    },
-    "binding":"period.head"
+    "z": 30,
+    "color": "sepia",
+    "opacity": 0.7
    },
    {
-    "id":"footer_folio",
-    "type":"text",
-    "rect":{
-     "x":80,
-     "y":1014,
-     "w":444,
-     "h":34
+    "id": "progress_tick_01",
+    "type": "shape",
+    "rect": {
+     "x": 80,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
     },
-    "z":30,
-    "color":"sepia",
-    "text":"fol. 6 · lado B / 10",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":28,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
+   },
+   {
+    "id": "progress_tick_02",
+    "type": "shape",
+    "rect": {
+     "x": 275,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
+    },
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
+   },
+   {
+    "id": "progress_tick_03",
+    "type": "shape",
+    "rect": {
+     "x": 471,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
+    },
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
+   },
+   {
+    "id": "progress_tick_04",
+    "type": "shape",
+    "rect": {
+     "x": 666,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
+    },
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
+   },
+   {
+    "id": "progress_tick_05",
+    "type": "shape",
+    "rect": {
+     "x": 861,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
+    },
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
+   },
+   {
+    "id": "progress_tick_06",
+    "type": "shape",
+    "rect": {
+     "x": 1057,
+     "y": 84,
+     "w": 3,
+     "h": 22
+    },
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
+   },
+   {
+    "id": "progress_tick_07",
+    "type": "shape",
+    "rect": {
+     "x": 1252,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
+    },
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
+   },
+   {
+    "id": "progress_tick_08",
+    "type": "shape",
+    "rect": {
+     "x": 1447,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
+    },
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
+   },
+   {
+    "id": "progress_tick_09",
+    "type": "shape",
+    "rect": {
+     "x": 1643,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
+    },
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
+   },
+   {
+    "id": "progress_tick_10",
+    "type": "shape",
+    "rect": {
+     "x": 1838,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
+    },
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
+   },
+   {
+    "id": "header_logo",
+    "type": "image",
+    "rect": {
+     "x": 80,
+     "y": 36,
+     "w": 44,
+     "h": 44
+    },
+    "z": 30,
+    "layer": "layers/logo_mimusic.png",
+    "fit": "contain",
+    "role": "brand_logo",
+    "note": "Isotipo oficial MIMUSIC «Pulso Mi», monocromo tinta."
+   },
+   {
+    "id": "footer_brand",
+    "type": "text",
+    "rect": {
+     "x": 1551,
+     "y": 1015,
+     "w": 289,
+     "h": 32
+    },
+    "z": 30,
+    "color": "sepia",
+    "text": "MIMUSIC · WRAPPED",
+    "role": "brand_seal",
+    "export_emphasis": true,
+    "font": {
+     "family": "SourceSans3",
+     "style": "normal",
+     "size_px": 26,
+     "weight": 600,
+     "align": "right",
+     "tracking_em": 0.14
     }
    },
    {
-    "id":"footer_share",
-    "type":"text",
-    "rect":{
-     "x":1580,
-     "y":1020,
-     "w":260,
-     "h":29
+    "id": "footer_logo",
+    "type": "image",
+    "rect": {
+     "x": 1509,
+     "y": 1015,
+     "w": 32,
+     "h": 32
     },
-    "z":30,
-    "color":"accent",
-    "text":"compartir ↗",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":24,
-     "weight":600,
-     "align":"right",
-     "tracking_em":0.16,
-     "case":"lowercase_smallcaps"
-    },
-    "underline":true
-   },
-   {
-    "id":"progress_baseline",
-    "type":"line",
-    "rect":{
-     "x":80,
-     "y":106,
-     "w":1760,
-     "h":1
-    },
-    "z":30,
-    "color":"sepia",
-    "opacity":0.7
-   },
-   {
-    "id":"progress_tick_01",
-    "type":"shape",
-    "rect":{
-     "x":80,
-     "y":95,
-     "w":1.5,
-     "h":11
-    },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
-   },
-   {
-    "id":"progress_tick_02",
-    "type":"shape",
-    "rect":{
-     "x":275,
-     "y":95,
-     "w":1.5,
-     "h":11
-    },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
-   },
-   {
-    "id":"progress_tick_03",
-    "type":"shape",
-    "rect":{
-     "x":471,
-     "y":95,
-     "w":1.5,
-     "h":11
-    },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
-   },
-   {
-    "id":"progress_tick_04",
-    "type":"shape",
-    "rect":{
-     "x":666,
-     "y":95,
-     "w":1.5,
-     "h":11
-    },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
-   },
-   {
-    "id":"progress_tick_05",
-    "type":"shape",
-    "rect":{
-     "x":861,
-     "y":95,
-     "w":1.5,
-     "h":11
-    },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
-   },
-   {
-    "id":"progress_tick_06",
-    "type":"shape",
-    "rect":{
-     "x":1057,
-     "y":84,
-     "w":3,
-     "h":22
-    },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
-   },
-   {
-    "id":"progress_tick_07",
-    "type":"shape",
-    "rect":{
-     "x":1252,
-     "y":95,
-     "w":1.5,
-     "h":11
-    },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
-   },
-   {
-    "id":"progress_tick_08",
-    "type":"shape",
-    "rect":{
-     "x":1447,
-     "y":95,
-     "w":1.5,
-     "h":11
-    },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
-   },
-   {
-    "id":"progress_tick_09",
-    "type":"shape",
-    "rect":{
-     "x":1643,
-     "y":95,
-     "w":1.5,
-     "h":11
-    },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
-   },
-   {
-    "id":"progress_tick_10",
-    "type":"shape",
-    "rect":{
-     "x":1838,
-     "y":95,
-     "w":1.5,
-     "h":11
-    },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 30,
+    "layer": "layers/logo_mimusic.png",
+    "fit": "contain",
+    "opacity": 0.85,
+    "role": "brand_logo",
+    "export_emphasis": true
    }
   ]
  }

@@ -41,6 +41,7 @@ Regla del kit: solo assets **CC0** o de **dominio público (PD)**, más dibujos 
 | `anillo_ocre.png`, `anillo_mascara.png` | Dibujo SVG original (óvalo a mano) | Original | Óvalo alrededor de la cifra (07). `anillo_mascara` es la versión en máscara, extra. |
 | `flecha.png` | Dibujo SVG original; máscara blanca para teñir sanguina | Original | Flecha entre discos (08 portrait) |
 | `filigrana_corno.png` | Dibujo SVG original | Original | Marca de agua de todas las tarjetas |
+| `vinyl_ejes_sepia.png` | `vinyl_ejes` + su capa de acento, recoloreados a sepia `#6E5D4F` | Original | Vinilo de apoyo de la 01 portrait |
 | `lamina_leonardo_anatomia.png` | Extracción de tinta de [Leonardo, hoja anatómica con notas](https://commons.wikimedia.org/wiki/File:Leonardo_da_Vinci,_Manuskriptblatt_mit_anatomischen_Zeichnungen_und_Notizen.jpg) | PD | Lámina (06) |
 | `lamina_leonardo_viola_organista.png` | Extracción de tinta de [Leonardo, Ms. H 45v](https://commons.wikimedia.org/wiki/File:Leonardo_da_Vinci_-_Ms._H_45v.jpg) | PD | Lámina (07) |
 | `lamina_petrucci_pentagrama.png` | Recorte de la extracción de tinta de [Petrucci, Odhecaton 1504, pág. 34](https://commons.wikimedia.org/wiki/File:Harmonice_musices_-_Odhecaton_-_A_-_Au_colophon_-_Impssum_Venetiis_per_octavianum_Petrutium_forosemp(ro)nien_-_sem_1504_die_25_maij_-_Marque_de_Petrucci_-_btv1b55007217d_(034_of_208).jpg) | PD | Índice musical (04) |
@@ -59,4 +60,10 @@ Medium y MediumItalic se incluyen porque la propuesta usa peso 500 en algunos t�
 
 ## Logos
 
-El kit no contiene logos. "MIMUSIC" aparece como texto en Cormorant SC, igual que en la propuesta; no se dibujó ni se inventó ningún logo.
+| Archivo | Origen | Licencia | Uso |
+|---|---|---|---|
+| `layers/logo_mimusic.png` | Isotipo oficial MIMUSIC «Pulso Mi», del SVG maestro `assets/icon/variants/mimusic.svg` del repo `MiguelSalmeron/ytm-rs` (commit «Branding: Pulso Mi logo with SVG master and size variants», 12 dic 2026). Rasterizado y pasado a monocromo tinta `#2C221E`, con anillos y play calados. No se redibujó. | Marca propia de MIMUSIC (Miguel Salmerón) | `header_logo` y `footer_logo` |
+
+El wordmark «MIMUSIC» sigue siendo texto en Cormorant SC. En Google Drive, «01 - Branding y Logos» no tiene ningún archivo de MIMUSIC.
+
+En la v2, las dos láminas de Leonardo tienen el alfa reforzado para mejorar el contraste; el dibujo es el mismo.

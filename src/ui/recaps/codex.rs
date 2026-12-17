@@ -63,6 +63,7 @@ const LAYERS: &[(&str, &[u8])] = files![
     "layers/lamina_leonardo_anatomia.png",
     "layers/lamina_leonardo_viola_organista.png",
     "layers/lamina_petrucci_pentagrama.png",
+    "layers/logo_mimusic.png",
     "layers/mascara_medallon_artista_03.png",
     "layers/mascara_miniatura_top5.png",
     "layers/mascara_perfil.png",
@@ -83,6 +84,7 @@ const LAYERS: &[(&str, &[u8])] = files![
     "layers/vinyl_artista_accent.png",
     "layers/vinyl_ejes.png",
     "layers/vinyl_ejes_accent.png",
+    "layers/vinyl_ejes_sepia.png",
     "layers/vinyl_simple.png",
     "layers/vinyl_simple_accent.png",
 ];
@@ -278,11 +280,58 @@ pub(super) fn turn(slide: usize, ms: f32) -> f32 {
         .find(|a| a["effect"] == "page_turn")
         .map_or(1., |a| progress(a, ms))
 }
+fn matches_pattern(pattern: &str, id: &str) -> bool {
+    if pattern == id {
+        return true;
+    }
+    if let Some((prefix, suffix)) = pattern.split_once('*') {
+        return id.starts_with(prefix)
+            && id.ends_with(suffix)
+            && id.len() >= prefix.len() + suffix.len();
+    }
+    false
+}
+struct ExportStyle {
+    color: Option<String>,
+    opacity: Option<f32>,
+    size_delta_px: f32,
+}
+fn is_export_emphasized(e: &Value) -> bool {
+    e["export_emphasis"] == true
+        || TOKENS["export_mode"]["reinforce"]["elements"]
+            .as_array()
+            .is_some_and(|els| els.iter().any(|v| v.as_str() == e["id"].as_str()))
+}
+fn export_style(e: &Value, export_mode: bool) -> ExportStyle {
+    if !export_mode || !is_export_emphasized(e) {
+        return ExportStyle {
+            color: None,
+            opacity: None,
+            size_delta_px: 0.,
+        };
+    }
+    let reinforce = &TOKENS["export_mode"]["reinforce"];
+    let opacity = reinforce["opacity"].as_f64().unwrap_or(1.0) as f32;
+    if e["type"] == "text" {
+        ExportStyle {
+            color: Some(reinforce["color"].as_str().unwrap_or("ink").to_string()),
+            opacity: Some(opacity),
+            size_delta_px: reinforce["size_delta_px"].as_f64().unwrap_or(2.0) as f32,
+        }
+    } else {
+        ExportStyle {
+            color: None,
+            opacity: Some(opacity),
+            size_delta_px: 0.,
+        }
+    }
+}
 pub(super) struct Scene<'a> {
     data: &'a Data,
     photos: &'a Photos,
     slide: usize,
     portrait: bool,
+    export_mode: bool,
     pub(super) active: bool,
 }
 impl<'a> Scene<'a> {
@@ -292,10 +341,22 @@ impl<'a> Scene<'a> {
             photos,
             slide,
             portrait,
+            export_mode: false,
             active: false,
         }
     }
-    pub(super) fn paint(&mut self, p: &Painter, area: Rect, ms: f32) -> Rect {
+    pub(super) fn for_export(
+        data: &'a Data,
+        photos: &'a Photos,
+        slide: usize,
+        portrait: bool,
+    ) -> Self {
+        Self {
+            export_mode: true,
+            ..Self::new(data, photos, slide, portrait)
+        }
+    }
+    pub(super) fn paint(&mut self, p: &Painter, area: Rect, ms: f32) {
         let card = &CARDS[self.slide];
         let layout = if self.portrait {
             &card.portrait
@@ -304,10 +365,9 @@ impl<'a> Scene<'a> {
         };
         let k = (area.width() / layout.width).min(area.height() / layout.height);
         if k <= 0. {
-            return Rect::NOTHING;
+            return;
         }
         let canvas = Rect::from_center_size(area.center(), vec2(layout.width, layout.height) * k);
-        let mut save = Rect::NOTHING;
         let col = |key: &str| color(self.data.period, key);
         let point = |v: &Value| canvas.min + vec2(n(&v["x"]), n(&v["y"])) * k;
         p.rect_filled(area, 0, col("ivory"));
@@ -326,20 +386,18 @@ impl<'a> Scene<'a> {
                     .unwrap();
                 r.set_width(n(&outline["rect"]["w"]) * k * self.data.phone);
             }
-            if id == "footer_share" {
-                save = r
-            }
+            let exp = export_style(e, self.export_mode);
             let mut painter = p.with_clip_rect(if id == "background" { area } else { canvas });
-            painter.multiply_opacity(e["opacity"].as_f64().unwrap_or(1.) as f32);
+            let base_opacity = exp
+                .opacity
+                .unwrap_or_else(|| e["opacity"].as_f64().unwrap_or(1.) as f32);
+            painter.multiply_opacity(base_opacity);
             let mut count = 1.;
             for a in animations(self.slide) {
                 let target = strval(&a["element"]);
                 if a["effect"] == "page_turn"
                     || (!a["only"].is_null() && (a["only"] == "portrait") != self.portrait)
-                    || !(target == id
-                        || target
-                            .strip_suffix('*')
-                            .is_some_and(|prefix| id.starts_with(prefix)))
+                    || !matches_pattern(target, id)
                 {
                     continue;
                 }
@@ -379,7 +437,8 @@ impl<'a> Scene<'a> {
             if painter.opacity() <= 0. || !painter.clip_rect().is_positive() {
                 continue;
             }
-            let ink = col(strval(&e["color"]));
+            let color_key = exp.color.as_deref().unwrap_or_else(|| strval(&e["color"]));
+            let ink = col(color_key);
             let angle = n(&e["rotation_deg"]).to_radians();
             let stroke = Stroke::new((n(&e["stroke_width_px"]) * k).max(0.6), ink);
             match strval(&e["type"]) {
@@ -428,7 +487,7 @@ impl<'a> Scene<'a> {
                         }
                     }
                     if !text.is_empty() {
-                        draw_text(&painter, e, r, k, ink, text)
+                        draw_text(&painter, e, r, k, ink, text, exp.size_delta_px)
                     }
                 }
                 "photo_slot" => {
@@ -539,32 +598,86 @@ impl<'a> Scene<'a> {
                 _ => unreachable!(),
             }
         }
-        save
     }
 }
-fn draw_text(p: &Painter, e: &Value, r: Rect, k: f32, ink: Color32, text: String) {
+fn draw_text(
+    p: &Painter,
+    e: &Value,
+    r: Rect,
+    k: f32,
+    ink: Color32,
+    text: String,
+    size_delta_px: f32,
+) {
     let f = &e["font"];
-    let size = n(&f["size_px"]) * k;
-    let layout = |size: f32| {
+    let base_px = n(&f["size_px"]) + size_delta_px;
+    let size = base_px * k;
+    let align = strval(&f["align"]);
+    let r = if size_delta_px > 0. {
+        let v_pad = size_delta_px * 1.5 * k;
+        let h_pad = (size_delta_px * 4. * k).min(8. * k);
+        match align {
+            "right" => Rect::from_min_max(
+                pos2((r.left() - h_pad).max(0.), r.top() - v_pad),
+                pos2(r.right(), r.bottom() + v_pad),
+            ),
+            "center" => Rect::from_min_max(
+                pos2((r.left() - h_pad * 0.5).max(0.), r.top() - v_pad),
+                pos2(r.right() + h_pad * 0.5, r.bottom() + v_pad),
+            ),
+            _ => Rect::from_min_max(
+                pos2(r.left(), r.top() - v_pad),
+                pos2(r.right() + h_pad, r.bottom() + v_pad),
+            ),
+        }
+    } else {
+        r
+    };
+    let autoshrink_min = (e["autoshrink"]["enabled"] == true)
+        .then(|| n(&e["autoshrink"]["min_size_px"]).min(base_px) * k)
+        .filter(|&v| v > 0.);
+    let line_height_mult = f["line_height"].as_f64().map(|h| h as f32);
+    let layout = |size: f32, ellipsize: bool| {
         let mut format = egui::TextFormat::simple(FontId::new(size, font(f)), ink);
         format.extra_letter_spacing = n(&f["tracking_em"]) * size;
-        format.line_height = f["line_height"].as_f64().map(|h| h as f32 * size);
+        format.line_height = line_height_mult.map(|h| h * size);
         if e["underline"] == true {
             format.underline = Stroke::new(k, ink);
         }
         let mut job = egui::text::LayoutJob::simple_format(text.clone(), format);
-        if text.contains(' ') && !text.contains('\n') && r.height() > size * 1.7 {
+        let multiline = text.contains('\n') || (text.contains(' ') && r.height() > size * 1.7);
+        if multiline || ellipsize {
             job.wrap.max_width = r.width();
+        }
+        if ellipsize {
+            let row_h = size * line_height_mult.unwrap_or(1.15);
+            let max_rows = if text.contains('\n') {
+                text.lines().count().max(1)
+            } else if multiline {
+                (r.height() / row_h).floor().max(1.) as usize
+            } else {
+                1
+            };
+            job.wrap.max_rows = max_rows;
+            job.wrap.overflow_character = Some('…');
         }
         p.layout_job(job)
     };
-    let mut galley = layout(size);
-    let factor = r.size() / galley.size();
+    let mut galley = layout(size, false);
+    let factor = r.size() / galley.size().max(vec2(1., 1.));
     let fit = factor.x.min(factor.y);
-    if fit < 0.99 {
-        galley = layout((size * fit).max(1.));
+    if let Some(min_size) = autoshrink_min {
+        if fit < 0.99 {
+            let fitted = (size * fit).max(min_size);
+            galley = layout(fitted, false);
+            if galley.size().x > r.width() * 1.01 || galley.size().y > r.height() * 1.01 {
+                galley = layout(fitted, true);
+            }
+        }
+    } else if fit < 0.99 {
+        galley = layout((size * fit).max(1.), false);
     }
-    let x = match strval(&f["align"]) {
+    let x = match align {
         "center" => r.center().x - galley.size().x / 2.,
         "right" => r.right() - galley.size().x,
         _ => r.left(),
@@ -593,6 +706,7 @@ mod tests {
                 assert_eq!((layout.width, layout.height), size);
                 assert!(!layout.elements.is_empty());
                 for e in &layout.elements {
+                    assert_ne!(e["id"], "footer_share", "{}", c.slug);
                     for key in ["layer", "accent_layer", "mask"] {
                         if let Some(path) = e[key].as_str() {
                             assert!(PNG.contains_key(path), "{path}");
@@ -608,8 +722,41 @@ mod tests {
                         );
                     }
                 }
+                for req_id in ["header_logo", "footer_logo", "footer_brand"] {
+                    assert!(
+                        layout.elements.iter().any(|e| e["id"] == req_id),
+                        "{} missing {req_id}",
+                        c.slug
+                    );
+                }
             }
         }
+        assert!(PNG.contains_key("layers/logo_mimusic.png"));
+        assert!(PNG.contains_key("layers/vinyl_ejes_sepia.png"));
+    }
+    #[test]
+    fn v2_export_mode_and_autoshrink() {
+        assert_eq!(TOKENS["kit_version"], "2.0");
+        let card0 = &CARDS[0].portrait.elements;
+        let footer_brand = card0.iter().find(|e| e["id"] == "footer_brand").unwrap();
+        let footer_logo = card0.iter().find(|e| e["id"] == "footer_logo").unwrap();
+        let stat_total = card0.iter().find(|e| e["id"] == "stat_total").unwrap();
+
+        let live_brand = export_style(footer_brand, false);
+        assert!(live_brand.color.is_none());
+        assert_eq!(live_brand.size_delta_px, 0.);
+
+        let exp_brand = export_style(footer_brand, true);
+        assert_eq!(exp_brand.color.as_deref(), Some("ink"));
+        assert_eq!(exp_brand.size_delta_px, 2.);
+        assert_eq!(exp_brand.opacity, Some(1.));
+
+        let exp_logo = export_style(footer_logo, true);
+        assert_eq!(exp_logo.opacity, Some(1.));
+        assert_eq!(exp_logo.size_delta_px, 0.);
+
+        assert_eq!(stat_total["autoshrink"]["enabled"], true);
+        assert!(n(&stat_total["autoshrink"]["min_size_px"]) >= 144.);
     }
     #[test]
     fn period_palette() {
@@ -641,7 +788,10 @@ mod tests {
         let mut defs = egui::FontDefinitions::default();
         fonts(&mut defs);
         ctx.set_fonts(defs);
-        let (entries, tops) = crate::recaps::demo();
+        let (entries, mut tops) = crate::recaps::demo();
+        if let Some(song) = tops.songs.first_mut() {
+            song.title = "Una Canción Con Un Título Extraordinariamente Largo Para Probar Autoshrink".into();
+        }
         let photos = Photos::default();
         let data = Data::new(&entries[0], &tops, "Ana");
         for slide in 0..COUNT {
@@ -653,6 +803,13 @@ mod tests {
                         scene.paint(&p, Rect::from_min_size(pos2(0., 0.), vec2(960., 540.)), ms);
                         assert_eq!(scene.active, ms.is_finite());
                     }
+                    let mut exp = Scene::for_export(&data, &photos, slide, portrait);
+                    exp.paint(
+                        &p,
+                        Rect::from_min_size(pos2(0., 0.), vec2(1080., 1920.)),
+                        f32::INFINITY,
+                    );
+                    assert!(!exp.active);
                 });
                 output.textures_delta.clear();
             }

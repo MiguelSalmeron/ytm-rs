@@ -215,14 +215,35 @@ impl Data {
     }
     pub(super) fn text(&self, slide: usize, e: &Value) -> String {
         let id = strval(&e["id"]);
-        if e["binding"] == "period.rpm" {
-            return strval(&period(self.period)["rpm"]).into();
+        let raw = if e["binding"] == "period.rpm" {
+            strval(&period(self.period)["rpm"]).to_string()
+        } else {
+            self.values
+                .get(&format!("{}:{id}", slide + 1))
+                .or_else(|| self.values.get(id))
+                .map(String::as_str)
+                .unwrap_or_else(|| strval(&e["text"]))
+                .to_string()
+        };
+        let f = &e["font"];
+        if f["case"] == "lowercase_smallcaps" {
+            raw.to_lowercase()
+        } else if f["family"] == "SourceSans3" && is_all_caps_template(strval(&e["text"])) {
+            raw.to_uppercase()
+        } else {
+            raw
         }
-        self.values
-            .get(&format!("{}:{id}", slide + 1))
-            .or_else(|| self.values.get(id))
-            .map(String::as_str)
-            .unwrap_or_else(|| strval(&e["text"]))
-            .to_string()
     }
+}
+fn is_all_caps_template(s: &str) -> bool {
+    let mut has_alpha = false;
+    for c in s.chars() {
+        if c.is_alphabetic() {
+            has_alpha = true;
+            if c.is_lowercase() {
+                return false;
+            }
+        }
+    }
+    has_alpha
 }

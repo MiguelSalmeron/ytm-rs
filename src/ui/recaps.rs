@@ -341,16 +341,16 @@ pub(super) fn overlay(app: &mut App, ui: &mut Ui) -> bool {
         .interact_pointer_pos()
         .filter(|_| response.clicked());
     let painter = ui.painter_at(area);
+    let portrait = area.height() > area.width();
     let mut active = false;
     let mut draw = |slide, ms, shift, opacity| {
         let mut p = painter.clone();
         p.multiply_opacity(opacity);
-        let mut scene = codex::Scene::new(data, &story.photos, slide, false);
-        let share = scene.paint(&p, area.translate(vec2(shift, 0.)), ms);
+        let mut scene = codex::Scene::new(data, &story.photos, slide, portrait);
+        scene.paint(&p, area.translate(vec2(shift, 0.)), ms);
         active |= scene.active;
-        share
     };
-    let save = draw(story.slide, elapsed, 0., 1.);
+    draw(story.slide, elapsed, 0., 1.);
     if let Some(old) = story.previous {
         let t = codex::turn(old, elapsed);
         if t < 1. {
@@ -364,12 +364,8 @@ pub(super) fn overlay(app: &mut App, ui: &mut Ui) -> bool {
         ui.ctx().request_repaint();
     }
     if let Some(pos) = clicked {
-        if save.expand(5.).contains(pos) {
-            export = true;
-        } else {
-            back |= pos.x < area.center().x;
-            next |= pos.x >= area.center().x;
-        }
+        back |= pos.x < area.center().x;
+        next |= pos.x >= area.center().x;
     }
     if export {
         story.photos.export(ui.ctx(), data.clone(), story.slide);

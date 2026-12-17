@@ -6,11 +6,11 @@ Kit de implementación de la propuesta aprobada `briefs/mimusic-wrapped-codice.p
 
 | Ruta | Contenido |
 |---|---|
-| `layers/` | 40 PNG RGBA recortados al contenido, sin texto de interfaz quemado: papel base en mosaico, hojas, marcos, máscaras, ornamentos e ilustraciones. |
+| `layers/` | 42 PNG RGBA recortados al contenido, sin texto de interfaz quemado: papel base en mosaico, hojas, marcos, máscaras, ornamentos e ilustraciones. |
 | `layouts/NN-nombre.json` | Un layout por tarjeta (01–10), con bloques `portrait` (1080×1920) y `landscape` (1920×1080). |
 | `layouts/schema.md` | Explicación de los campos de los layouts. |
 | `layouts/NN-nombre-preview.png` | Vista previa de cada layout (portrait a la izquierda, landscape a la derecha) con los rectángulos dibujados encima. |
-| `tokens.json` | Paleta en hex, token `accent` y acento por periodo. |
+| `tokens.json` | Paleta en hex, token `accent`, acento por periodo, roles tipográficos (`typography`), marca (`brand`) y modo export (`export_mode`). |
 | `animations.json` | Animaciones por tarjeta (solo efectos factibles en egui). |
 | `fonts/` | TTF estáticos de Cormorant Garamond, Cormorant SC y Source Sans 3, con sus licencias OFL. |
 | `LICENSES.md` | Origen y licencia de cada asset y reemplazos por licencia. |
@@ -75,4 +75,27 @@ Kit de implementación de la propuesta aprobada `briefs/mimusic-wrapped-codice.p
 - Cormorant Garamond y Cormorant SC no traen el glifo `⅓`. Source Sans 3 sí lo trae: para "33⅓" usar ese glifo de Source Sans 3 como respaldo, o escribir "33 1/3".
 - `ring_text` (texto curvo en la etiqueta del vinilo y en el sello) no viene en las capas y egui no dibuja texto sobre curva: omitirlo o pre-renderizarlo como textura.
 - Las sombras de las hojas son desplazadas y nítidas (`blur: 0`); no hace falta desenfoque.
-- "MIMUSIC" es texto en Cormorant SC, no un logo. El kit no incluye logos.
+- El isotipo oficial de MIMUSIC («Pulso Mi») está en `layers/logo_mimusic.png`, en monocromo tinta, y se usa en `header_logo` y `footer_logo`. El wordmark `MIMUSIC` sigue siendo texto en Cormorant SC.
+
+## v2 · ajustes móviles (aprobados)
+
+Aplicados sobre todo en portrait 1080×1920; landscape conserva su composición, con la misma cabecera y pie de marca.
+
+**Cabecera, marca y pie**
+- La cabecera sube de y=52 a y≈24 en portrait (30 px). No se pudo subir los 66–88 px pedidos: la cabecera de la v1 ya estaba a 52 px del borde y habría quedado fuera del lienzo. El margen superior queda en ~22 px.
+- `header_logo`: isotipo oficial MIMUSIC de 64 px a la izquierda del wordmark, que pasa a 52 px.
+- `header_period` pasa a Source Sans 3 SemiBold 34 px, sepia, en mayúsculas, como etiqueta de edición.
+- Se quitó `footer_share` (`COMPARTIR ↗`) de las 10 tarjetas y de las dos orientaciones. El pie queda con `footer_folio` a la izquierda y `footer_logo` + `footer_brand` (`MIMUSIC · WRAPPED`) a la derecha.
+- Modo export/Stories: ver `tokens.json` → `export_mode` y `layouts/schema.md`.
+
+**Jerarquía y limpieza**
+- 01 portrait: la hoja crema con el total sube al centro visual (y=780). El vinilo baja a 540 px (50 % del ancho), opacidad 0.6, en sepia (`vinyl_ejes_sepia`), y queda parcialmente detrás de la hoja. El sello se achica 15 % y pasa a la esquina superior derecha de la hoja, hacia el margen, lejos de la fila de reproducciones. La notita de días queda debajo de la hoja.
+- 02 portrait: valores de la tabla a Cormorant Garamond SemiBold 58 px.
+- 06 y 07: láminas de Leonardo con alfa reforzado y opacidad 0.75, en sepia la de la 07.
+- Portrait: se quitaron las notas editoriales pequeñas (`fig_note`, `detail_note`, `plate_caption`, `footer_note`, `bar_note`, `margin_note`), la filigrana de fondo, las letras de ejes y `r = 6 pulg.`, y los títulos escritos en las etiquetas de los cassettes de la 09.
+
+**Tipografía**
+- Piso de 33 px en portrait. Micro-etiquetas en Source Sans 3 SemiBold 34 px sepia. Encabezados de sección a 38 px. Pie a 35 px. Roles en `tokens.json` → `typography`.
+- Los textos héroe llevan `autoshrink`.
+
+**Capas nuevas o ajustadas**: `logo_mimusic.png` (nueva), `vinyl_ejes_sepia.png` (nueva, solo 01 portrait), `lamina_leonardo_viola_organista.png` y `lamina_leonardo_anatomia.png` (alfa reforzado).

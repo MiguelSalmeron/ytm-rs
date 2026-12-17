@@ -1,1568 +1,1526 @@
 {
- "schema_version":"1.0",
- "card":9,
- "slug":"09-playlists",
- "units":"px",
- "origin":"top-left",
- "source":"medidas tomadas del HTML aprobado de la propuesta (mimusic-wrapped-codice.pdf), periodo anual",
- "portrait":{
-  "width":1080,
-  "height":1920,
-  "elements":[
+ "schema_version": "1.1",
+ "card": 9,
+ "slug": "09-playlists",
+ "units": "px",
+ "origin": "top-left",
+ "source": "medidas tomadas del HTML aprobado de la propuesta (mimusic-wrapped-codice.pdf), periodo anual",
+ "portrait": {
+  "width": 1080,
+  "height": 1920,
+  "elements": [
    {
-    "id":"background",
-    "type":"image",
-    "rect":{
-     "x":0,
-     "y":0,
-     "w":1080,
-     "h":1920
+    "id": "background",
+    "type": "image",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 1080,
+     "h": 1920
     },
-    "z":0,
-    "layer":"layers/papel_base_mosaico.png",
-    "fit":"tile",
-    "note":"repetir en mosaico; tamaño nativo 1024x1024"
+    "z": 0,
+    "layer": "layers/papel_base_mosaico.png",
+    "fit": "tile",
+    "note": "repetir en mosaico; tamaño nativo 1024x1024"
    },
    {
-    "id":"watermark",
-    "type":"image",
-    "rect":{
-     "x":675,
-     "y":1566,
-     "w":170,
-     "h":209
+    "id": "playlist_sheet_1",
+    "type": "image",
+    "rect": {
+     "x": 70,
+     "y": 450,
+     "w": 900,
+     "h": 330
     },
-    "z":2,
-    "layer":"layers/filigrana_corno.png",
-    "opacity":0.55,
-    "role":"watermark"
+    "z": 10,
+    "layer": "layers/hoja_crema_apaisada.png",
+    "rotation_deg": -1.0,
+    "fit": "stretch",
+    "shadow": {
+     "dx": 2,
+     "dy": 3,
+     "blur": 0,
+     "color": "shadow",
+     "opacity": 0.3
+    },
+    "role": "paper_sheet"
    },
    {
-    "id":"playlist_sheet_1",
-    "type":"image",
-    "rect":{
-     "x":70,
-     "y":450,
-     "w":900,
-     "h":330
+    "id": "playlist_sheet_2",
+    "type": "image",
+    "rect": {
+     "x": 120,
+     "y": 830,
+     "w": 900,
+     "h": 330
     },
-    "z":10,
-    "layer":"layers/hoja_crema_apaisada.png",
-    "rotation_deg":-1.0,
-    "fit":"stretch",
-    "shadow":{
-     "dx":2,
-     "dy":3,
-     "blur":0,
-     "color":"shadow",
-     "opacity":0.3
+    "z": 11,
+    "layer": "layers/hoja_pergamino_tira.png",
+    "rotation_deg": 0.8,
+    "fit": "stretch",
+    "shadow": {
+     "dx": 2,
+     "dy": 3,
+     "blur": 0,
+     "color": "shadow",
+     "opacity": 0.3
     },
-    "role":"paper_sheet"
+    "role": "paper_sheet"
    },
    {
-    "id":"playlist_sheet_2",
-    "type":"image",
-    "rect":{
-     "x":120,
-     "y":830,
-     "w":900,
-     "h":330
+    "id": "playlist_sheet_3",
+    "type": "image",
+    "rect": {
+     "x": 60,
+     "y": 1210,
+     "w": 900,
+     "h": 330
     },
-    "z":11,
-    "layer":"layers/hoja_pergamino_tira.png",
-    "rotation_deg":0.8,
-    "fit":"stretch",
-    "shadow":{
-     "dx":2,
-     "dy":3,
-     "blur":0,
-     "color":"shadow",
-     "opacity":0.3
+    "z": 12,
+    "layer": "layers/hoja_crema_apaisada.png",
+    "rotation_deg": -0.4,
+    "fit": "stretch",
+    "shadow": {
+     "dx": 2,
+     "dy": 3,
+     "blur": 0,
+     "color": "shadow",
+     "opacity": 0.3
     },
-    "role":"paper_sheet"
+    "role": "paper_sheet"
    },
    {
-    "id":"playlist_sheet_3",
-    "type":"image",
-    "rect":{
-     "x":60,
-     "y":1210,
-     "w":900,
-     "h":330
+    "id": "playlist_1_cassette",
+    "type": "image",
+    "rect": {
+     "x": 106,
+     "y": 482,
+     "w": 317,
+     "h": 204
     },
-    "z":12,
-    "layer":"layers/hoja_crema_apaisada.png",
-    "rotation_deg":-0.4,
-    "fit":"stretch",
-    "shadow":{
-     "dx":2,
-     "dy":3,
-     "blur":0,
-     "color":"shadow",
-     "opacity":0.3
-    },
-    "role":"paper_sheet"
+    "z": 15,
+    "layer": "layers/cassette_mixtape.png",
+    "accent_layer": "layers/cassette_mixtape_accent.png",
+    "accent_color": "accent"
    },
    {
-    "id":"playlist_1_cassette",
-    "type":"image",
-    "rect":{
-     "x":106,
-     "y":482,
-     "w":317,
-     "h":204
+    "id": "playlist_2_cassette",
+    "type": "image",
+    "rect": {
+     "x": 157,
+     "y": 855,
+     "w": 317,
+     "h": 204
     },
-    "z":15,
-    "layer":"layers/cassette_mixtape.png",
-    "accent_layer":"layers/cassette_mixtape_accent.png",
-    "accent_color":"accent"
+    "z": 16,
+    "layer": "layers/cassette_mixtape_sepia.png"
    },
    {
-    "id":"playlist_1_cassette_title",
-    "type":"text",
-    "rect":{
-     "x":143,
-     "y":512,
-     "w":134,
-     "h":22
+    "id": "playlist_3_cassette",
+    "type": "image",
+    "rect": {
+     "x": 97,
+     "y": 1241,
+     "w": 315,
+     "h": 203
     },
-    "z":16,
-    "color":"ink",
-    "text":"noches largas",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":21.2,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "layer": "layers/cassette_mixtape_sepia.png"
+   },
+   {
+    "id": "kicker",
+    "type": "text",
+    "rect": {
+     "x": 64,
+     "y": 128,
+     "w": 383,
+     "h": 46
+    },
+    "z": 17,
+    "color": "accent",
+    "text": "ix · tus mixtapes",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantSC",
+     "style": "normal",
+     "size_px": 38,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.18,
+     "case": "lowercase_smallcaps"
     }
    },
    {
-    "id":"playlist_2_cassette",
-    "type":"image",
-    "rect":{
-     "x":157,
-     "y":855,
-     "w":317,
-     "h":204
+    "id": "title",
+    "type": "text",
+    "rect": {
+     "x": 64,
+     "y": 225,
+     "w": 524,
+     "h": 156
     },
-    "z":16,
-    "layer":"layers/cassette_mixtape_sepia.png"
-   },
-   {
-    "id":"playlist_2_cassette_title",
-    "type":"text",
-    "rect":{
-     "x":196,
-     "y":881,
-     "w":141,
-     "h":22
-    },
-    "z":17,
-    "color":"ink",
-    "text":"camino a clase",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":21.2,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "color": "ink",
+    "text": "Tres cintas",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 130,
+     "weight": 500,
+     "align": "left",
+     "tracking_em": 0.0,
+     "line_height": 0.95
     }
    },
    {
-    "id":"playlist_3_cassette",
-    "type":"image",
-    "rect":{
-     "x":97,
-     "y":1241,
-     "w":315,
-     "h":203
+    "id": "playlist_1_kicker",
+    "type": "text",
+    "rect": {
+     "x": 468,
+     "y": 489,
+     "w": 132,
+     "h": 41
     },
-    "z":17,
-    "layer":"layers/cassette_mixtape_sepia.png"
-   },
-   {
-    "id":"kicker",
-    "type":"text",
-    "rect":{
-     "x":64,
-     "y":170,
-     "w":398,
-     "h":43
-    },
-    "z":17,
-    "color":"accent",
-    "text":"ix · tus mixtapes",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":36,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.18,
-     "case":"lowercase_smallcaps"
+    "z": 17,
+    "color": "accent",
+    "text": "CINTA I",
+    "placeholder": true,
+    "font": {
+     "family": "SourceSans3",
+     "style": "normal",
+     "size_px": 34,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.12
     }
    },
    {
-    "id":"title",
-    "type":"text",
-    "rect":{
-     "x":64,
-     "y":225,
-     "w":524,
-     "h":156
+    "id": "playlist_1_name",
+    "type": "text",
+    "rect": {
+     "x": 468,
+     "y": 524,
+     "w": 344,
+     "h": 70
     },
-    "z":17,
-    "color":"ink",
-    "text":"Tres cintas",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":130,
-     "weight":500,
-     "align":"left",
-     "tracking_em":0.0,
-     "line_height":0.95
+    "z": 17,
+    "color": "ink",
+    "text": "Noches largas",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "normal",
+     "size_px": 58,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"playlist_1_kicker",
-    "type":"text",
-    "rect":{
-     "x":468,
-     "y":489,
-     "w":138,
-     "h":33
+    "id": "playlist_1_meta",
+    "type": "text",
+    "rect": {
+     "x": 470,
+     "y": 596,
+     "w": 327,
+     "h": 51
     },
-    "z":17,
-    "color":"accent",
-    "text":"cinta i",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":26,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.16
+    "z": 17,
+    "color": "sepia",
+    "text": "42 canciones · 612 min",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 38,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"playlist_1_name",
-    "type":"text",
-    "rect":{
-     "x":468,
-     "y":524,
-     "w":344,
-     "h":70
+    "id": "playlist_2_kicker",
+    "type": "text",
+    "rect": {
+     "x": 521,
+     "y": 869,
+     "w": 146,
+     "h": 41
     },
-    "z":17,
-    "color":"ink",
-    "text":"Noches largas",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"normal",
-     "size_px":58,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "color": "sepia",
+    "text": "CINTA II",
+    "placeholder": true,
+    "font": {
+     "family": "SourceSans3",
+     "style": "normal",
+     "size_px": 34,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.12
     }
    },
    {
-    "id":"playlist_1_meta",
-    "type":"text",
-    "rect":{
-     "x":470,
-     "y":596,
-     "w":327,
-     "h":51
+    "id": "playlist_2_name",
+    "type": "text",
+    "rect": {
+     "x": 520,
+     "y": 907,
+     "w": 375,
+     "h": 70
     },
-    "z":17,
-    "color":"sepia",
-    "text":"42 canciones · 612 min",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":38,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "color": "ink",
+    "text": "Camino a clase",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "normal",
+     "size_px": 58,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"playlist_2_kicker",
-    "type":"text",
-    "rect":{
-     "x":521,
-     "y":869,
-     "w":150,
-     "h":33
+    "id": "playlist_2_meta",
+    "type": "text",
+    "rect": {
+     "x": 520,
+     "y": 979,
+     "w": 333,
+     "h": 50
     },
-    "z":17,
-    "color":"sepia",
-    "text":"cinta ii",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":26,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.16
+    "z": 17,
+    "color": "sepia",
+    "text": "28 canciones · 388 min",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 38,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"playlist_2_name",
-    "type":"text",
-    "rect":{
-     "x":520,
-     "y":907,
-     "w":375,
-     "h":70
+    "id": "playlist_3_kicker",
+    "type": "text",
+    "rect": {
+     "x": 459,
+     "y": 1249,
+     "w": 159,
+     "h": 41
     },
-    "z":17,
-    "color":"ink",
-    "text":"Camino a clase",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"normal",
-     "size_px":58,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "color": "sepia",
+    "text": "CINTA III",
+    "placeholder": true,
+    "font": {
+     "family": "SourceSans3",
+     "style": "normal",
+     "size_px": 34,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.12
     }
    },
    {
-    "id":"playlist_2_meta",
-    "type":"text",
-    "rect":{
-     "x":520,
-     "y":979,
-     "w":333,
-     "h":50
+    "id": "playlist_3_name",
+    "type": "text",
+    "rect": {
+     "x": 459,
+     "y": 1286,
+     "w": 376,
+     "h": 70
     },
-    "z":17,
-    "color":"sepia",
-    "text":"28 canciones · 388 min",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":38,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "color": "ink",
+    "text": "Domingo lento",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "normal",
+     "size_px": 58,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"playlist_3_kicker",
-    "type":"text",
-    "rect":{
-     "x":459,
-     "y":1249,
-     "w":162,
-     "h":32
+    "id": "playlist_3_meta",
+    "type": "text",
+    "rect": {
+     "x": 460,
+     "y": 1358,
+     "w": 324,
+     "h": 48
     },
-    "z":17,
-    "color":"sepia",
-    "text":"cinta iii",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":26,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.16
+    "z": 17,
+    "color": "sepia",
+    "text": "19 canciones · 241 min",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 38,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"playlist_3_name",
-    "type":"text",
-    "rect":{
-     "x":459,
-     "y":1286,
-     "w":376,
-     "h":70
+    "id": "playlist_1_cover",
+    "type": "photo_slot",
+    "rect": {
+     "x": 820,
+     "y": 623,
+     "w": 112,
+     "h": 112
     },
-    "z":17,
-    "color":"ink",
-    "text":"Domingo lento",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"normal",
-     "size_px":58,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 18,
+    "slot": "playlist_cover_1",
+    "mask": "layers/mascara_miniatura_top5.png",
+    "shape": "rounded_rect",
+    "corner_radius_px": 4,
+    "fit": "cover",
+    "border": {
+     "color": "ink",
+     "width_px": 3
+    },
+    "optional": true,
+    "fallback": "placeholder_ink_cover"
+   },
+   {
+    "id": "playlist_2_cover",
+    "type": "photo_slot",
+    "rect": {
+     "x": 868,
+     "y": 1014,
+     "w": 112,
+     "h": 112
+    },
+    "z": 18,
+    "slot": "playlist_cover_2",
+    "mask": "layers/mascara_miniatura_top5.png",
+    "shape": "rounded_rect",
+    "corner_radius_px": 4,
+    "fit": "cover",
+    "border": {
+     "color": "ink",
+     "width_px": 3
+    },
+    "optional": true,
+    "fallback": "placeholder_ink_cover"
+   },
+   {
+    "id": "playlist_3_cover",
+    "type": "photo_slot",
+    "rect": {
+     "x": 810,
+     "y": 1387,
+     "w": 111,
+     "h": 111
+    },
+    "z": 18,
+    "slot": "playlist_cover_3",
+    "mask": "layers/mascara_miniatura_top5.png",
+    "shape": "rounded_rect",
+    "corner_radius_px": 4,
+    "fit": "cover",
+    "border": {
+     "color": "ink",
+     "width_px": 3
+    },
+    "optional": true,
+    "fallback": "placeholder_ink_cover"
+   },
+   {
+    "id": "header_wordmark",
+    "type": "text",
+    "rect": {
+     "x": 146,
+     "y": 24,
+     "w": 233,
+     "h": 63
+    },
+    "z": 30,
+    "color": "ink",
+    "text": "mimusic",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantSC",
+     "style": "normal",
+     "size_px": 52,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.16,
+     "case": "lowercase_smallcaps"
     }
    },
    {
-    "id":"playlist_3_meta",
-    "type":"text",
-    "rect":{
-     "x":460,
-     "y":1358,
-     "w":324,
-     "h":48
+    "id": "header_period",
+    "type": "text",
+    "rect": {
+     "x": 473,
+     "y": 35,
+     "w": 543,
+     "h": 41
     },
-    "z":17,
-    "color":"sepia",
-    "text":"19 canciones · 241 min",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":38,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 30,
+    "color": "sepia",
+    "text": "WRAPPED ANUAL · MMXXVI · LADO B",
+    "placeholder": true,
+    "font": {
+     "family": "SourceSans3",
+     "style": "normal",
+     "size_px": 34,
+     "weight": 600,
+     "align": "right",
+     "tracking_em": 0.02
+    },
+    "binding": "period.head",
+    "role": "edition_label"
+   },
+   {
+    "id": "footer_folio",
+    "type": "text",
+    "rect": {
+     "x": 64,
+     "y": 1840,
+     "w": 219,
+     "h": 43
+    },
+    "z": 30,
+    "color": "sepia",
+    "text": "fol. 9 · lado B / 10",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 35,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"fig_note",
-    "type":"text",
-    "rect":{
-     "x":64,
-     "y":1600,
-     "w":760,
-     "h":69
+    "id": "progress_baseline",
+    "type": "line",
+    "rect": {
+     "x": 64,
+     "y": 108,
+     "w": 952,
+     "h": 1
     },
-    "z":17,
-    "color":"sepia",
-    "text":"fig. 9 — cada playlist es una cinta grabada a mano; la primera es la que más pusiste",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":30,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0,
-     "line_height":1.15
-    }
+    "z": 30,
+    "color": "sepia",
+    "opacity": 0.7
    },
    {
-    "id":"playlist_1_cover",
-    "type":"photo_slot",
-    "rect":{
-     "x":820,
-     "y":623,
-     "w":112,
-     "h":112
+    "id": "progress_tick_01",
+    "type": "shape",
+    "rect": {
+     "x": 64,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":18,
-    "slot":"playlist_cover_1",
-    "mask":"layers/mascara_miniatura_top5.png",
-    "shape":"rounded_rect",
-    "corner_radius_px":4,
-    "fit":"cover",
-    "border":{
-     "color":"ink",
-     "width_px":3
-    },
-    "optional":true,
-    "fallback":"placeholder_ink_cover"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"playlist_2_cover",
-    "type":"photo_slot",
-    "rect":{
-     "x":868,
-     "y":1014,
-     "w":112,
-     "h":112
+    "id": "progress_tick_02",
+    "type": "shape",
+    "rect": {
+     "x": 170,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":18,
-    "slot":"playlist_cover_2",
-    "mask":"layers/mascara_miniatura_top5.png",
-    "shape":"rounded_rect",
-    "corner_radius_px":4,
-    "fit":"cover",
-    "border":{
-     "color":"ink",
-     "width_px":3
-    },
-    "optional":true,
-    "fallback":"placeholder_ink_cover"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"playlist_3_cassette_title",
-    "type":"text",
-    "rect":{
-     "x":134,
-     "y":1269,
-     "w":139,
-     "h":22
+    "id": "progress_tick_03",
+    "type": "shape",
+    "rect": {
+     "x": 275,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":18,
-    "color":"ink",
-    "text":"domingo lento",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":21.1,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
-    }
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"playlist_3_cover",
-    "type":"photo_slot",
-    "rect":{
-     "x":810,
-     "y":1387,
-     "w":111,
-     "h":111
+    "id": "progress_tick_04",
+    "type": "shape",
+    "rect": {
+     "x": 381,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":18,
-    "slot":"playlist_cover_3",
-    "mask":"layers/mascara_miniatura_top5.png",
-    "shape":"rounded_rect",
-    "corner_radius_px":4,
-    "fit":"cover",
-    "border":{
-     "color":"ink",
-     "width_px":3
-    },
-    "optional":true,
-    "fallback":"placeholder_ink_cover"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"header_wordmark",
-    "type":"text",
-    "rect":{
-     "x":64,
-     "y":52,
-     "w":324,
-     "h":41
+    "id": "progress_tick_05",
+    "type": "shape",
+    "rect": {
+     "x": 486,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":30,
-    "color":"ink",
-    "text":"mimusic",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":34,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.32,
-     "case":"lowercase_smallcaps"
-    }
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"header_period",
-    "type":"text",
-    "rect":{
-     "x":396,
-     "y":58,
-     "w":620,
-     "h":33
+    "id": "progress_tick_06",
+    "type": "shape",
+    "rect": {
+     "x": 592,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":30,
-    "color":"sepia",
-    "text":"wrapped anual · mmxxvi · lado b",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":27,
-     "weight":400,
-     "align":"right",
-     "tracking_em":0.16,
-     "case":"lowercase_smallcaps"
-    },
-    "binding":"period.head"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"footer_folio",
-    "type":"text",
-    "rect":{
-     "x":64,
-     "y":1832,
-     "w":444,
-     "h":41
+    "id": "progress_tick_07",
+    "type": "shape",
+    "rect": {
+     "x": 697,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":30,
-    "color":"sepia",
-    "text":"fol. 9 · lado B / 10",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":34,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
-    }
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"footer_share",
-    "type":"text",
-    "rect":{
-     "x":756,
-     "y":1838,
-     "w":260,
-     "h":34
+    "id": "progress_tick_08",
+    "type": "shape",
+    "rect": {
+     "x": 803,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":30,
-    "color":"accent",
-    "text":"compartir ↗",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":28,
-     "weight":600,
-     "align":"right",
-     "tracking_em":0.16,
-     "case":"lowercase_smallcaps"
-    },
-    "underline":true
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_baseline",
-    "type":"line",
-    "rect":{
-     "x":64,
-     "y":126,
-     "w":952,
-     "h":1
+    "id": "progress_tick_09",
+    "type": "shape",
+    "rect": {
+     "x": 908,
+     "y": 86,
+     "w": 3,
+     "h": 22
     },
-    "z":30,
-    "color":"sepia",
-    "opacity":0.7
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_01",
-    "type":"shape",
-    "rect":{
-     "x":64,
-     "y":115,
-     "w":1.5,
-     "h":11
+    "id": "progress_tick_10",
+    "type": "shape",
+    "rect": {
+     "x": 1014,
+     "y": 97,
+     "w": 1.5,
+     "h": 11
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_02",
-    "type":"shape",
-    "rect":{
-     "x":170,
-     "y":115,
-     "w":1.5,
-     "h":11
+    "id": "header_logo",
+    "type": "image",
+    "rect": {
+     "x": 64,
+     "y": 24,
+     "w": 64,
+     "h": 64
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 30,
+    "layer": "layers/logo_mimusic.png",
+    "fit": "contain",
+    "role": "brand_logo",
+    "note": "Isotipo oficial MIMUSIC «Pulso Mi» (SVG maestro del repo ytm-rs, commit «Branding: Pulso Mi logo»), en monocromo tinta #2C221E con los anillos y el play calados. Ya viene teñido: no volver a teñir."
    },
    {
-    "id":"progress_tick_03",
-    "type":"shape",
-    "rect":{
-     "x":275,
-     "y":115,
-     "w":1.5,
-     "h":11
+    "id": "footer_brand",
+    "type": "text",
+    "rect": {
+     "x": 639,
+     "y": 1841,
+     "w": 377,
+     "h": 41
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 30,
+    "color": "sepia",
+    "text": "MIMUSIC · WRAPPED",
+    "role": "brand_seal",
+    "export_emphasis": true,
+    "font": {
+     "family": "SourceSans3",
+     "style": "normal",
+     "size_px": 34,
+     "weight": 600,
+     "align": "right",
+     "tracking_em": 0.14
+    },
+    "note": "Sello de marca del pie (reemplaza a «COMPARTIR ↗»). En modo export/Stories se refuerza: ver tokens.json → export_mode."
    },
    {
-    "id":"progress_tick_04",
-    "type":"shape",
-    "rect":{
-     "x":381,
-     "y":115,
-     "w":1.5,
-     "h":11
+    "id": "footer_logo",
+    "type": "image",
+    "rect": {
+     "x": 587,
+     "y": 1842,
+     "w": 40,
+     "h": 40
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
-   },
-   {
-    "id":"progress_tick_05",
-    "type":"shape",
-    "rect":{
-     "x":486,
-     "y":115,
-     "w":1.5,
-     "h":11
-    },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
-   },
-   {
-    "id":"progress_tick_06",
-    "type":"shape",
-    "rect":{
-     "x":592,
-     "y":115,
-     "w":1.5,
-     "h":11
-    },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
-   },
-   {
-    "id":"progress_tick_07",
-    "type":"shape",
-    "rect":{
-     "x":697,
-     "y":115,
-     "w":1.5,
-     "h":11
-    },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
-   },
-   {
-    "id":"progress_tick_08",
-    "type":"shape",
-    "rect":{
-     "x":803,
-     "y":115,
-     "w":1.5,
-     "h":11
-    },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
-   },
-   {
-    "id":"progress_tick_09",
-    "type":"shape",
-    "rect":{
-     "x":908,
-     "y":104,
-     "w":3,
-     "h":22
-    },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
-   },
-   {
-    "id":"progress_tick_10",
-    "type":"shape",
-    "rect":{
-     "x":1014,
-     "y":115,
-     "w":1.5,
-     "h":11
-    },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 30,
+    "layer": "layers/logo_mimusic.png",
+    "fit": "contain",
+    "opacity": 0.85,
+    "role": "brand_logo",
+    "export_emphasis": true
    }
   ]
  },
- "landscape":{
-  "width":1920,
-  "height":1080,
-  "elements":[
+ "landscape": {
+  "width": 1920,
+  "height": 1080,
+  "elements": [
    {
-    "id":"background",
-    "type":"image",
-    "rect":{
-     "x":0,
-     "y":0,
-     "w":1920,
-     "h":1080
+    "id": "background",
+    "type": "image",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080
     },
-    "z":0,
-    "layer":"layers/papel_base_mosaico.png",
-    "fit":"tile",
-    "note":"repetir en mosaico; tamaño nativo 1024x1024"
+    "z": 0,
+    "layer": "layers/papel_base_mosaico.png",
+    "fit": "tile",
+    "note": "repetir en mosaico; tamaño nativo 1024x1024"
    },
    {
-    "id":"watermark",
-    "type":"image",
-    "rect":{
-     "x":158,
-     "y":706,
-     "w":185,
-     "h":226
+    "id": "watermark",
+    "type": "image",
+    "rect": {
+     "x": 158,
+     "y": 706,
+     "w": 185,
+     "h": 226
     },
-    "z":2,
-    "layer":"layers/filigrana_corno.png",
-    "opacity":0.55,
-    "role":"watermark"
+    "z": 2,
+    "layer": "layers/filigrana_corno.png",
+    "opacity": 0.55,
+    "role": "watermark"
    },
    {
-    "id":"ornament_compass",
-    "type":"image",
-    "rect":{
-     "x":118,
-     "y":640,
-     "w":300,
-     "h":300
+    "id": "ornament_compass",
+    "type": "image",
+    "rect": {
+     "x": 118,
+     "y": 640,
+     "w": 300,
+     "h": 300
     },
-    "z":4,
-    "layer":"layers/ornamento_rosa_vientos.png",
-    "opacity":0.55,
-    "fit":"contain",
-    "note":"agregado para llenar el vacio inferior izquierdo de la version laptop"
+    "z": 4,
+    "layer": "layers/ornamento_rosa_vientos.png",
+    "opacity": 0.55,
+    "fit": "contain",
+    "note": "agregado para llenar el vacio inferior izquierdo de la version laptop"
    },
    {
-    "id":"playlist_sheet_1",
-    "type":"image",
-    "rect":{
-     "x":620,
-     "y":150,
-     "w":980,
-     "h":270
+    "id": "playlist_sheet_1",
+    "type": "image",
+    "rect": {
+     "x": 620,
+     "y": 150,
+     "w": 980,
+     "h": 270
     },
-    "z":10,
-    "layer":"layers/hoja_crema_apaisada.png",
-    "rotation_deg":-1.0,
-    "fit":"stretch",
-    "shadow":{
-     "dx":2,
-     "dy":3,
-     "blur":0,
-     "color":"shadow",
-     "opacity":0.3
+    "z": 10,
+    "layer": "layers/hoja_crema_apaisada.png",
+    "rotation_deg": -1.0,
+    "fit": "stretch",
+    "shadow": {
+     "dx": 2,
+     "dy": 3,
+     "blur": 0,
+     "color": "shadow",
+     "opacity": 0.3
     },
-    "role":"paper_sheet"
+    "role": "paper_sheet"
    },
    {
-    "id":"playlist_sheet_2",
-    "type":"image",
-    "rect":{
-     "x":700,
-     "y":430,
-     "w":980,
-     "h":270
+    "id": "playlist_sheet_2",
+    "type": "image",
+    "rect": {
+     "x": 700,
+     "y": 430,
+     "w": 980,
+     "h": 270
     },
-    "z":11,
-    "layer":"layers/hoja_pergamino_tira.png",
-    "rotation_deg":0.8,
-    "fit":"stretch",
-    "shadow":{
-     "dx":2,
-     "dy":3,
-     "blur":0,
-     "color":"shadow",
-     "opacity":0.3
+    "z": 11,
+    "layer": "layers/hoja_pergamino_tira.png",
+    "rotation_deg": 0.8,
+    "fit": "stretch",
+    "shadow": {
+     "dx": 2,
+     "dy": 3,
+     "blur": 0,
+     "color": "shadow",
+     "opacity": 0.3
     },
-    "role":"paper_sheet"
+    "role": "paper_sheet"
    },
    {
-    "id":"playlist_sheet_3",
-    "type":"image",
-    "rect":{
-     "x":600,
-     "y":710,
-     "w":980,
-     "h":270
+    "id": "playlist_sheet_3",
+    "type": "image",
+    "rect": {
+     "x": 600,
+     "y": 710,
+     "w": 980,
+     "h": 270
     },
-    "z":12,
-    "layer":"layers/hoja_crema_apaisada.png",
-    "rotation_deg":-0.4,
-    "fit":"stretch",
-    "shadow":{
-     "dx":2,
-     "dy":3,
-     "blur":0,
-     "color":"shadow",
-     "opacity":0.3
+    "z": 12,
+    "layer": "layers/hoja_crema_apaisada.png",
+    "rotation_deg": -0.4,
+    "fit": "stretch",
+    "shadow": {
+     "dx": 2,
+     "dy": 3,
+     "blur": 0,
+     "color": "shadow",
+     "opacity": 0.3
     },
-    "role":"paper_sheet"
+    "role": "paper_sheet"
    },
    {
-    "id":"playlist_1_cassette",
-    "type":"image",
-    "rect":{
-     "x":656,
-     "y":183,
-     "w":289,
-     "h":186
+    "id": "playlist_1_cassette",
+    "type": "image",
+    "rect": {
+     "x": 656,
+     "y": 183,
+     "w": 289,
+     "h": 186
     },
-    "z":15,
-    "layer":"layers/cassette_mixtape.png",
-    "accent_layer":"layers/cassette_mixtape_accent.png",
-    "accent_color":"accent"
+    "z": 15,
+    "layer": "layers/cassette_mixtape.png",
+    "accent_layer": "layers/cassette_mixtape_accent.png",
+    "accent_color": "accent"
    },
    {
-    "id":"playlist_1_cassette_title",
-    "type":"text",
-    "rect":{
-     "x":689,
-     "y":210,
-     "w":124,
-     "h":21
+    "id": "playlist_1_cassette_title",
+    "type": "text",
+    "rect": {
+     "x": 689,
+     "y": 210,
+     "w": 124,
+     "h": 21
     },
-    "z":16,
-    "color":"ink",
-    "text":"noches largas",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":19.3,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 16,
+    "color": "ink",
+    "text": "noches largas",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 19.3,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"playlist_2_cassette",
-    "type":"image",
-    "rect":{
-     "x":736,
-     "y":454,
-     "w":288,
-     "h":185
+    "id": "playlist_2_cassette",
+    "type": "image",
+    "rect": {
+     "x": 736,
+     "y": 454,
+     "w": 288,
+     "h": 185
     },
-    "z":16,
-    "layer":"layers/cassette_mixtape_sepia.png"
+    "z": 16,
+    "layer": "layers/cassette_mixtape_sepia.png"
    },
    {
-    "id":"playlist_2_cassette_title",
-    "type":"text",
-    "rect":{
-     "x":772,
-     "y":478,
-     "w":131,
-     "h":21
+    "id": "playlist_2_cassette_title",
+    "type": "text",
+    "rect": {
+     "x": 772,
+     "y": 478,
+     "w": 131,
+     "h": 21
     },
-    "z":17,
-    "color":"ink",
-    "text":"camino a clase",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":19.3,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "color": "ink",
+    "text": "camino a clase",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 19.3,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"playlist_3_cassette",
-    "type":"image",
-    "rect":{
-     "x":637,
-     "y":741,
-     "w":287,
-     "h":184
+    "id": "playlist_3_cassette",
+    "type": "image",
+    "rect": {
+     "x": 637,
+     "y": 741,
+     "w": 287,
+     "h": 184
     },
-    "z":17,
-    "layer":"layers/cassette_mixtape_sepia.png"
+    "z": 17,
+    "layer": "layers/cassette_mixtape_sepia.png"
    },
    {
-    "id":"kicker",
-    "type":"text",
-    "rect":{
-     "x":80,
-     "y":140,
-     "w":337,
-     "h":37
+    "id": "kicker",
+    "type": "text",
+    "rect": {
+     "x": 80,
+     "y": 140,
+     "w": 337,
+     "h": 37
     },
-    "z":17,
-    "color":"accent",
-    "text":"ix · tus mixtapes",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":30,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.18,
-     "case":"lowercase_smallcaps"
+    "z": 17,
+    "color": "accent",
+    "text": "ix · tus mixtapes",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantSC",
+     "style": "normal",
+     "size_px": 30,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.18,
+     "case": "lowercase_smallcaps"
     }
    },
    {
-    "id":"title",
-    "type":"text",
-    "rect":{
-     "x":80,
-     "y":200,
-     "w":305,
-     "h":247
+    "id": "title",
+    "type": "text",
+    "rect": {
+     "x": 80,
+     "y": 200,
+     "w": 305,
+     "h": 247
     },
-    "z":17,
-    "color":"ink",
-    "text":"Tres\ncintas",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":130,
-     "weight":500,
-     "align":"left",
-     "tracking_em":0.0,
-     "line_height":0.95
+    "z": 17,
+    "color": "ink",
+    "text": "Tres\ncintas",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 130,
+     "weight": 500,
+     "align": "left",
+     "tracking_em": 0.0,
+     "line_height": 0.95
     }
    },
    {
-    "id":"fig_note",
-    "type":"text",
-    "rect":{
-     "x":86,
-     "y":500,
-     "w":420,
-     "h":104
+    "id": "fig_note",
+    "type": "text",
+    "rect": {
+     "x": 86,
+     "y": 500,
+     "w": 420,
+     "h": 104
     },
-    "z":17,
-    "color":"sepia",
-    "text":"fig. 9 — cada playlist es una cinta grabada a mano; la primera es la que más pusiste",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":30,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0,
-     "line_height":1.15
+    "z": 17,
+    "color": "sepia",
+    "text": "fig. 9 — cada playlist es una cinta grabada a mano; la primera es la que más pusiste",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 30,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0,
+     "line_height": 1.15
     }
    },
    {
-    "id":"playlist_1_kicker",
-    "type":"text",
-    "rect":{
-     "x":988,
-     "y":190,
-     "w":138,
-     "h":33
+    "id": "playlist_1_kicker",
+    "type": "text",
+    "rect": {
+     "x": 988,
+     "y": 190,
+     "w": 138,
+     "h": 33
     },
-    "z":17,
-    "color":"accent",
-    "text":"cinta i",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":26,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.16
+    "z": 17,
+    "color": "accent",
+    "text": "cinta i",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantSC",
+     "style": "normal",
+     "size_px": 26,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.16
     }
    },
    {
-    "id":"playlist_1_name",
-    "type":"text",
-    "rect":{
-     "x":989,
-     "y":225,
-     "w":301,
-     "h":60
+    "id": "playlist_1_name",
+    "type": "text",
+    "rect": {
+     "x": 989,
+     "y": 225,
+     "w": 301,
+     "h": 60
     },
-    "z":17,
-    "color":"ink",
-    "text":"Noches largas",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"normal",
-     "size_px":50,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "color": "ink",
+    "text": "Noches largas",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "normal",
+     "size_px": 50,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"playlist_1_meta",
-    "type":"text",
-    "rect":{
-     "x":990,
-     "y":288,
-     "w":280,
-     "h":43
+    "id": "playlist_1_meta",
+    "type": "text",
+    "rect": {
+     "x": 990,
+     "y": 288,
+     "w": 280,
+     "h": 43
     },
-    "z":17,
-    "color":"sepia",
-    "text":"42 canciones · 612 min",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":32,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "color": "sepia",
+    "text": "42 canciones · 612 min",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 32,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"playlist_2_kicker",
-    "type":"text",
-    "rect":{
-     "x":1071,
-     "y":468,
-     "w":150,
-     "h":33
+    "id": "playlist_2_kicker",
+    "type": "text",
+    "rect": {
+     "x": 1071,
+     "y": 468,
+     "w": 150,
+     "h": 33
     },
-    "z":17,
-    "color":"sepia",
-    "text":"cinta ii",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":26,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.16
+    "z": 17,
+    "color": "sepia",
+    "text": "cinta ii",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantSC",
+     "style": "normal",
+     "size_px": 26,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.16
     }
    },
    {
-    "id":"playlist_2_name",
-    "type":"text",
-    "rect":{
-     "x":1070,
-     "y":506,
-     "w":327,
-     "h":60
+    "id": "playlist_2_name",
+    "type": "text",
+    "rect": {
+     "x": 1070,
+     "y": 506,
+     "w": 327,
+     "h": 60
     },
-    "z":17,
-    "color":"ink",
-    "text":"Camino a clase",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"normal",
-     "size_px":50,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "color": "ink",
+    "text": "Camino a clase",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "normal",
+     "size_px": 50,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"playlist_2_meta",
-    "type":"text",
-    "rect":{
-     "x":1069,
-     "y":568,
-     "w":285,
-     "h":42
+    "id": "playlist_2_meta",
+    "type": "text",
+    "rect": {
+     "x": 1069,
+     "y": 568,
+     "w": 285,
+     "h": 42
     },
-    "z":17,
-    "color":"sepia",
-    "text":"28 canciones · 388 min",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":32,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "color": "sepia",
+    "text": "28 canciones · 388 min",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 32,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"playlist_3_kicker",
-    "type":"text",
-    "rect":{
-     "x":969,
-     "y":750,
-     "w":162,
-     "h":32
+    "id": "playlist_3_kicker",
+    "type": "text",
+    "rect": {
+     "x": 969,
+     "y": 750,
+     "w": 162,
+     "h": 32
     },
-    "z":17,
-    "color":"sepia",
-    "text":"cinta iii",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":26,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.16
+    "z": 17,
+    "color": "sepia",
+    "text": "cinta iii",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantSC",
+     "style": "normal",
+     "size_px": 26,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.16
     }
    },
    {
-    "id":"playlist_3_name",
-    "type":"text",
-    "rect":{
-     "x":970,
-     "y":787,
-     "w":329,
-     "h":60
+    "id": "playlist_3_name",
+    "type": "text",
+    "rect": {
+     "x": 970,
+     "y": 787,
+     "w": 329,
+     "h": 60
     },
-    "z":17,
-    "color":"ink",
-    "text":"Domingo lento",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"normal",
-     "size_px":50,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "color": "ink",
+    "text": "Domingo lento",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "normal",
+     "size_px": 50,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"playlist_3_meta",
-    "type":"text",
-    "rect":{
-     "x":970,
-     "y":849,
-     "w":278,
-     "h":41
+    "id": "playlist_3_meta",
+    "type": "text",
+    "rect": {
+     "x": 970,
+     "y": 849,
+     "w": 278,
+     "h": 41
     },
-    "z":17,
-    "color":"sepia",
-    "text":"19 canciones · 241 min",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":32,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 17,
+    "color": "sepia",
+    "text": "19 canciones · 241 min",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 32,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"playlist_1_cover",
-    "type":"photo_slot",
-    "rect":{
-     "x":1450,
-     "y":262,
-     "w":112,
-     "h":112
+    "id": "playlist_1_cover",
+    "type": "photo_slot",
+    "rect": {
+     "x": 1450,
+     "y": 262,
+     "w": 112,
+     "h": 112
     },
-    "z":18,
-    "slot":"playlist_cover_1",
-    "mask":"layers/mascara_miniatura_top5.png",
-    "shape":"rounded_rect",
-    "corner_radius_px":4,
-    "fit":"cover",
-    "border":{
-     "color":"ink",
-     "width_px":3
+    "z": 18,
+    "slot": "playlist_cover_1",
+    "mask": "layers/mascara_miniatura_top5.png",
+    "shape": "rounded_rect",
+    "corner_radius_px": 4,
+    "fit": "cover",
+    "border": {
+     "color": "ink",
+     "width_px": 3
     },
-    "optional":true,
-    "fallback":"placeholder_ink_cover"
+    "optional": true,
+    "fallback": "placeholder_ink_cover"
    },
    {
-    "id":"playlist_2_cover",
-    "type":"photo_slot",
-    "rect":{
-     "x":1529,
-     "y":555,
-     "w":112,
-     "h":112
+    "id": "playlist_2_cover",
+    "type": "photo_slot",
+    "rect": {
+     "x": 1529,
+     "y": 555,
+     "w": 112,
+     "h": 112
     },
-    "z":18,
-    "slot":"playlist_cover_2",
-    "mask":"layers/mascara_miniatura_top5.png",
-    "shape":"rounded_rect",
-    "corner_radius_px":4,
-    "fit":"cover",
-    "border":{
-     "color":"ink",
-     "width_px":3
+    "z": 18,
+    "slot": "playlist_cover_2",
+    "mask": "layers/mascara_miniatura_top5.png",
+    "shape": "rounded_rect",
+    "corner_radius_px": 4,
+    "fit": "cover",
+    "border": {
+     "color": "ink",
+     "width_px": 3
     },
-    "optional":true,
-    "fallback":"placeholder_ink_cover"
+    "optional": true,
+    "fallback": "placeholder_ink_cover"
    },
    {
-    "id":"playlist_3_cassette_title",
-    "type":"text",
-    "rect":{
-     "x":670,
-     "y":766,
-     "w":128,
-     "h":20
+    "id": "playlist_3_cassette_title",
+    "type": "text",
+    "rect": {
+     "x": 670,
+     "y": 766,
+     "w": 128,
+     "h": 20
     },
-    "z":18,
-    "color":"ink",
-    "text":"domingo lento",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":19.2,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 18,
+    "color": "ink",
+    "text": "domingo lento",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 19.2,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"playlist_3_cover",
-    "type":"photo_slot",
-    "rect":{
-     "x":1430,
-     "y":827,
-     "w":111,
-     "h":111
+    "id": "playlist_3_cover",
+    "type": "photo_slot",
+    "rect": {
+     "x": 1430,
+     "y": 827,
+     "w": 111,
+     "h": 111
     },
-    "z":18,
-    "slot":"playlist_cover_3",
-    "mask":"layers/mascara_miniatura_top5.png",
-    "shape":"rounded_rect",
-    "corner_radius_px":4,
-    "fit":"cover",
-    "border":{
-     "color":"ink",
-     "width_px":3
+    "z": 18,
+    "slot": "playlist_cover_3",
+    "mask": "layers/mascara_miniatura_top5.png",
+    "shape": "rounded_rect",
+    "corner_radius_px": 4,
+    "fit": "cover",
+    "border": {
+     "color": "ink",
+     "width_px": 3
     },
-    "optional":true,
-    "fallback":"placeholder_ink_cover"
+    "optional": true,
+    "fallback": "placeholder_ink_cover"
    },
    {
-    "id":"header_wordmark",
-    "type":"text",
-    "rect":{
-     "x":80,
-     "y":40,
-     "w":324,
-     "h":37
+    "id": "header_wordmark",
+    "type": "text",
+    "rect": {
+     "x": 138,
+     "y": 40,
+     "w": 164,
+     "h": 37
     },
-    "z":30,
-    "color":"ink",
-    "text":"mimusic",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":30,
-     "weight":600,
-     "align":"left",
-     "tracking_em":0.32,
-     "case":"lowercase_smallcaps"
+    "z": 30,
+    "color": "ink",
+    "text": "mimusic",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantSC",
+     "style": "normal",
+     "size_px": 30,
+     "weight": 600,
+     "align": "left",
+     "tracking_em": 0.32,
+     "case": "lowercase_smallcaps"
     }
    },
    {
-    "id":"header_period",
-    "type":"text",
-    "rect":{
-     "x":1220,
-     "y":46,
-     "w":620,
-     "h":29
+    "id": "header_period",
+    "type": "text",
+    "rect": {
+     "x": 1346,
+     "y": 46,
+     "w": 494,
+     "h": 32
     },
-    "z":30,
-    "color":"sepia",
-    "text":"wrapped anual · mmxxvi · lado b",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":24,
-     "weight":400,
-     "align":"right",
-     "tracking_em":0.16,
-     "case":"lowercase_smallcaps"
+    "z": 30,
+    "color": "sepia",
+    "text": "WRAPPED ANUAL · MMXXVI · LADO B",
+    "placeholder": true,
+    "font": {
+     "family": "SourceSans3",
+     "style": "normal",
+     "size_px": 26,
+     "weight": 600,
+     "align": "right",
+     "tracking_em": 0.12
     },
-    "binding":"period.head"
+    "binding": "period.head",
+    "role": "edition_label"
    },
    {
-    "id":"footer_folio",
-    "type":"text",
-    "rect":{
-     "x":80,
-     "y":1014,
-     "w":444,
-     "h":34
+    "id": "footer_folio",
+    "type": "text",
+    "rect": {
+     "x": 80,
+     "y": 1014,
+     "w": 444,
+     "h": 34
     },
-    "z":30,
-    "color":"sepia",
-    "text":"fol. 9 · lado B / 10",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantGaramond",
-     "style":"italic",
-     "size_px":28,
-     "weight":400,
-     "align":"left",
-     "tracking_em":0.0
+    "z": 30,
+    "color": "sepia",
+    "text": "fol. 9 · lado B / 10",
+    "placeholder": true,
+    "font": {
+     "family": "CormorantGaramond",
+     "style": "italic",
+     "size_px": 28,
+     "weight": 400,
+     "align": "left",
+     "tracking_em": 0.0
     }
    },
    {
-    "id":"footer_share",
-    "type":"text",
-    "rect":{
-     "x":1580,
-     "y":1020,
-     "w":260,
-     "h":29
+    "id": "progress_baseline",
+    "type": "line",
+    "rect": {
+     "x": 80,
+     "y": 106,
+     "w": 1760,
+     "h": 1
     },
-    "z":30,
-    "color":"accent",
-    "text":"compartir ↗",
-    "placeholder":true,
-    "font":{
-     "family":"CormorantSC",
-     "style":"normal",
-     "size_px":24,
-     "weight":600,
-     "align":"right",
-     "tracking_em":0.16,
-     "case":"lowercase_smallcaps"
-    },
-    "underline":true
+    "z": 30,
+    "color": "sepia",
+    "opacity": 0.7
    },
    {
-    "id":"progress_baseline",
-    "type":"line",
-    "rect":{
-     "x":80,
-     "y":106,
-     "w":1760,
-     "h":1
+    "id": "progress_tick_01",
+    "type": "shape",
+    "rect": {
+     "x": 80,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
     },
-    "z":30,
-    "color":"sepia",
-    "opacity":0.7
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_01",
-    "type":"shape",
-    "rect":{
-     "x":80,
-     "y":95,
-     "w":1.5,
-     "h":11
+    "id": "progress_tick_02",
+    "type": "shape",
+    "rect": {
+     "x": 275,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_02",
-    "type":"shape",
-    "rect":{
-     "x":275,
-     "y":95,
-     "w":1.5,
-     "h":11
+    "id": "progress_tick_03",
+    "type": "shape",
+    "rect": {
+     "x": 471,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_03",
-    "type":"shape",
-    "rect":{
-     "x":471,
-     "y":95,
-     "w":1.5,
-     "h":11
+    "id": "progress_tick_04",
+    "type": "shape",
+    "rect": {
+     "x": 666,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_04",
-    "type":"shape",
-    "rect":{
-     "x":666,
-     "y":95,
-     "w":1.5,
-     "h":11
+    "id": "progress_tick_05",
+    "type": "shape",
+    "rect": {
+     "x": 861,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_05",
-    "type":"shape",
-    "rect":{
-     "x":861,
-     "y":95,
-     "w":1.5,
-     "h":11
+    "id": "progress_tick_06",
+    "type": "shape",
+    "rect": {
+     "x": 1057,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_06",
-    "type":"shape",
-    "rect":{
-     "x":1057,
-     "y":95,
-     "w":1.5,
-     "h":11
+    "id": "progress_tick_07",
+    "type": "shape",
+    "rect": {
+     "x": 1252,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_07",
-    "type":"shape",
-    "rect":{
-     "x":1252,
-     "y":95,
-     "w":1.5,
-     "h":11
+    "id": "progress_tick_08",
+    "type": "shape",
+    "rect": {
+     "x": 1447,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_08",
-    "type":"shape",
-    "rect":{
-     "x":1447,
-     "y":95,
-     "w":1.5,
-     "h":11
+    "id": "progress_tick_09",
+    "type": "shape",
+    "rect": {
+     "x": 1643,
+     "y": 84,
+     "w": 3,
+     "h": 22
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_09",
-    "type":"shape",
-    "rect":{
-     "x":1643,
-     "y":84,
-     "w":3,
-     "h":22
+    "id": "progress_tick_10",
+    "type": "shape",
+    "rect": {
+     "x": 1838,
+     "y": 95,
+     "w": 1.5,
+     "h": 11
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 31,
+    "color": "ink",
+    "role": "progress_tick"
    },
    {
-    "id":"progress_tick_10",
-    "type":"shape",
-    "rect":{
-     "x":1838,
-     "y":95,
-     "w":1.5,
-     "h":11
+    "id": "header_logo",
+    "type": "image",
+    "rect": {
+     "x": 80,
+     "y": 36,
+     "w": 44,
+     "h": 44
     },
-    "z":31,
-    "color":"ink",
-    "role":"progress_tick"
+    "z": 30,
+    "layer": "layers/logo_mimusic.png",
+    "fit": "contain",
+    "role": "brand_logo",
+    "note": "Isotipo oficial MIMUSIC «Pulso Mi», monocromo tinta."
+   },
+   {
+    "id": "footer_brand",
+    "type": "text",
+    "rect": {
+     "x": 1551,
+     "y": 1015,
+     "w": 289,
+     "h": 32
+    },
+    "z": 30,
+    "color": "sepia",
+    "text": "MIMUSIC · WRAPPED",
+    "role": "brand_seal",
+    "export_emphasis": true,
+    "font": {
+     "family": "SourceSans3",
+     "style": "normal",
+     "size_px": 26,
+     "weight": 600,
+     "align": "right",
+     "tracking_em": 0.14
+    }
+   },
+   {
+    "id": "footer_logo",
+    "type": "image",
+    "rect": {
+     "x": 1509,
+     "y": 1015,
+     "w": 32,
+     "h": 32
+    },
+    "z": 30,
+    "layer": "layers/logo_mimusic.png",
+    "fit": "contain",
+    "opacity": 0.85,
+    "role": "brand_logo",
+    "export_emphasis": true
    }
   ]
  }
