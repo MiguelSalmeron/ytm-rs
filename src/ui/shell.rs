@@ -3155,22 +3155,17 @@ pub fn toast(app: &mut App, ctx: &egui::Context, now: f64) {
     let hold = app.toast_hold();
     let undo = app.undo.is_some();
     let folder = app.shown_folder().cloned();
-    let mimusic_presence = app.mimusic_presence_active;
-    let mimusic_live = app
-        .mimusic_presence_card
-        .as_ref()
-        .is_some_and(App::mimusic_presence_is_live);
     // With animations off it's there from its first frame, not a frame later.
     let shown = if theme::anim_off() { 1.0 } else { theme::ease_out(age / theme::secs(0.25) as f32) };
     let t = shown * (1.0 - ((age - hold) / theme::secs(0.4) as f32).clamp(0.0, 1.0));
     let screen = ctx.content_rect();
+    let presence_lift = if screen.height() < 200.0 { 0.0 } else { super::presence_banner::occupied_height(app, ctx) };
     let (mut clicked, mut open) = (false, false);
-    let (mut mimusic_listen, mut mimusic_dismiss) = (false, false);
     egui::Area::new(egui::Id::unique("toast"))
         .order(egui::Order::Tooltip)
         .pivot(Align2::CENTER_BOTTOM)
-        // Above the player bar; in the mini player, over the strip's middle.
-        .fixed_pos(Pos2::new(screen.center().x, if screen.height() < 200.0 { screen.center().y + 22.0 } else { screen.bottom() - 104.0 } + 14.0 * (1.0 - t)))
+        // Above the player bar (and above the presence capsule when shown); in the mini player, over the strip's middle.
+        .fixed_pos(Pos2::new(screen.center().x, if screen.height() < 200.0 { screen.center().y + 22.0 } else { screen.bottom() - 104.0 - presence_lift } + 14.0 * (1.0 - t)))
         .show(ctx, |ui| {
             ui.set_opacity(t);
             let glass = app.look().app.glass.toast.filter(|_| crate::shader::glass_ready());
@@ -3212,15 +3207,7 @@ pub fn toast(app: &mut App, ctx: &egui::Context, now: f64) {
                             ui.painter().galley(r.min, text, color);
                             resp.clicked()
                         };
-                        if mimusic_presence {
-                            let listen = if mimusic_live {
-                                crate::tr!("mimusic-presence-listen")
-                            } else {
-                                crate::tr!("mimusic-presence-continue")
-                            };
-                            mimusic_listen = button(ui, listen, None);
-                            mimusic_dismiss = button(ui, crate::tr!("mimusic-presence-dismiss"), None);
-                        } else if undo {
+                        if undo {
                             clicked = button(ui, crate::tr!("ui-undo"), Some(crate::tr!("ui-undo-shortcut")));
                         } else if folder.is_some() {
                             open = button(ui, crate::tr!("nav-open-folder"), None);
@@ -3228,11 +3215,6 @@ pub fn toast(app: &mut App, ctx: &egui::Context, now: f64) {
                     });
                 });
         });
-    if mimusic_listen {
-        app.mimusic_listen_here();
-    } else if mimusic_dismiss {
-        app.mimusic_dismiss_presence();
-    }
     if clicked {
         app.actions.push(Action::Undo);
     }

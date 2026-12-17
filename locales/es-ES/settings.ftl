@@ -374,6 +374,12 @@ settings-listenbrainz-server-hint = Déjalo vacío para ListenBrainz, o pega la 
 settings-listenbrainz-server-invalid = el servidor debe ser una dirección web, como https://music.example.com/apis/listenbrainz/1
 # After "ListenBrainz: ", when the Server address answers, but not as a ListenBrainz API.
 settings-listenbrainz-not-a-server = esa dirección de servidor no responde como la API de ListenBrainz
+mimusic-presence-live = Estás escuchando en { $device }
+mimusic-presence-paused = Estabas escuchando en { $device }
+mimusic-presence-listen = Escuchar aquí
+mimusic-presence-dismiss = Cerrar
+mimusic-device-phone = tu cel
+mimusic-device-laptop = tu laptop
 
 ## Language
 

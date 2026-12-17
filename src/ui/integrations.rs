@@ -369,30 +369,12 @@ impl App {
             if self.mimusic_presence_active {
                 self.mimusic_presence_active = false;
                 self.mimusic_presence_card = None;
-                self.toast = None;
             }
             return;
         };
 
-        let live = Self::mimusic_presence_is_live(&p);
-        let title = p.title.clone().unwrap_or_else(|| "—".into());
-        let device = match p.device_label.as_str() {
-            "Cel" | "phone" | "tv" => crate::tr!("mimusic-device-phone"),
-            _ => crate::tr!("mimusic-device-laptop"),
-        };
-        let msg = if live {
-            crate::tr!("mimusic-presence-live", title = title.as_str(), device = device)
-        } else {
-            crate::tr!("mimusic-presence-paused", title = title.as_str(), device = device)
-        };
-        let same = self.mimusic_presence_card.as_ref().is_some_and(|c| {
-            c.device_id == p.device_id && c.video_id == p.video_id && c.client_updated_at == p.client_updated_at && c.is_playing == p.is_playing
-        });
         self.mimusic_presence_card = Some(p);
-        if !same || !self.mimusic_presence_active {
-            self.toast(msg);
-            self.mimusic_presence_active = true;
-        }
+        self.mimusic_presence_active = true;
     }
 
     pub(super) fn mimusic_dismiss_presence(&mut self) {
@@ -401,7 +383,6 @@ impl App {
         }
         self.mimusic_presence_active = false;
         self.mimusic_presence_card = None;
-        self.toast = None;
     }
 
     pub(super) fn mimusic_listen_here(&mut self) {
@@ -411,7 +392,6 @@ impl App {
         };
         self.mimusic_presence_dismissed.insert(Self::mimusic_presence_key(&p));
         self.mimusic_presence_active = false;
-        self.toast = None;
         let video_id = p.video_id.clone().unwrap_or_default();
         if video_id.is_empty() {
             return;

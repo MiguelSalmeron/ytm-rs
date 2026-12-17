@@ -26,6 +26,7 @@ mod lyrics_ask;
 mod mini;
 mod notes;
 mod presence;
+mod presence_banner;
 mod nowplaying;
 mod offline_playlists;
 mod pace;
@@ -2218,9 +2219,7 @@ impl App {
     /// folder, if it has one.
     fn toast_hold(&self) -> f32 {
         let secs = self.look().app.toast_look.secs.max(1.5);
-        if self.mimusic_presence_active {
-            60.0 * 60.0
-        } else if self.undo.is_some() || self.shown_folder().is_some() {
+        if self.undo.is_some() || self.shown_folder().is_some() {
             secs.max(7.0)
         } else {
             secs
@@ -2562,29 +2561,12 @@ impl eframe::App for App {
             }
         }
         if self.toast.is_none() {
-            if self.mimusic_presence_active {
-                // Presence card expired without Dismiss: keep offering until dismissed.
-                if let Some(card) = &self.mimusic_presence_card {
-                    let title = card.title.clone().unwrap_or_else(|| "—".into());
-                    let device = match card.device_label.as_str() {
-                        "Cel" | "phone" | "tv" => crate::tr!("mimusic-device-phone"),
-                        _ => crate::tr!("mimusic-device-laptop"),
-                    };
-                    let live = Self::mimusic_presence_is_live(card);
-                    let msg = if live {
-                        crate::tr!("mimusic-presence-live", title = title.as_str(), device = device)
-                    } else {
-                        crate::tr!("mimusic-presence-paused", title = title.as_str(), device = device)
-                    };
-                    self.toast = Some((msg, now));
-                }
-            }
             self.settle();
             if let Some(msg) = self.toast_after_unlike.take() {
                 self.toast = Some((msg, now));
                 ctx.request_repaint();
             }
-        } else if self.undo.is_some() || self.mimusic_presence_active {
+        } else if self.undo.is_some() {
             // Its time runs out even with the window hidden, when nothing else draws.
             ctx.request_repaint_after(Duration::from_secs(1));
         }
@@ -2995,6 +2977,7 @@ impl eframe::App for App {
         notes::dialog(self, &ctx);
         shell::suggestions(self, &ctx);
         recognize::inline(self, &ctx);
+        presence_banner::show(self, &ctx, now);
         shell::toast(self, &ctx, now);
 
         // Full screen may have come or gone this frame, and the buttons go with it.
