@@ -522,7 +522,7 @@ impl App {
     /// Upload (or outbox) the eligible listen for the generation that just ended.
     /// `offline_only`: app exit — always write outbox so a crash/close keeps played_ms.
     fn mimusic_flush_listen_end(&mut self, offline_only: bool) {
-        let Some((played_ms, listened_at_ms)) = self.mimusic_listen_play.take_eligible() else {
+        let Some((played_ms, listened_at_ms)) = self.mimusic_listen_play.finish(std::time::Instant::now()) else {
             self.mimusic_listen_track = None;
             return;
         };
@@ -615,8 +615,8 @@ impl App {
             device_label: "desktop".into(),
             // Same stable id as device_presence (`load_or_create_device_id` / Cloud::device_id).
             device_id: Some(cloud.device_id().to_owned()),
-            artist_id: t.first_artist_id().map(str::to_owned),
-            album_id: t.album.as_ref().and_then(|a| a.id.clone()),
+            artist_id: crate::mimusic_cloud::public_id(t.first_artist_id(), true).map(str::to_owned),
+            album_id: crate::mimusic_cloud::public_id(t.album.as_ref().and_then(|a| a.id.as_deref()), false).map(str::to_owned),
             album_title: t.album.as_ref().map(|a| a.name.clone()).filter(|s| !s.is_empty()),
             thumbnail_url,
             context_name,

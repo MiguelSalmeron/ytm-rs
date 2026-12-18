@@ -98,6 +98,13 @@ pub const CLOUD_RECAPS_LISTEN_COLUMNS: &[&str] = &[
     "is_video",
 ];
 
+pub(crate) fn public_id(value: Option<&str>, artist: bool) -> Option<&str> {
+    let id = value?.trim();
+    let suffix = id.strip_prefix(if artist { "UC" } else { "MPRE" })?;
+    (!crate::ytm::uploaded(id) && !suffix.is_empty() && (!artist || suffix.len() == 22)
+        && suffix.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))).then_some(id)
+}
+
 /// PostgREST row for `listen_events`. When [include_meta] is false, the seven new columns are omitted.
 pub fn listen_event_row(user_id: &str, draft: &ListenEventDraft, include_meta: bool) -> serde_json::Value {
     let mut row = json!({
@@ -115,8 +122,8 @@ pub fn listen_event_row(user_id: &str, draft: &ListenEventDraft, include_meta: b
     if include_meta {
         let obj = row.as_object_mut().expect("row object");
         obj.insert("device_id".into(), json!(draft.device_id));
-        obj.insert("artist_id".into(), json!(draft.artist_id));
-        obj.insert("album_id".into(), json!(draft.album_id));
+        obj.insert("artist_id".into(), json!(public_id(draft.artist_id.as_deref(), true)));
+        obj.insert("album_id".into(), json!(public_id(draft.album_id.as_deref(), false)));
         obj.insert("album_title".into(), json!(draft.album_title));
         obj.insert("thumbnail_url".into(), json!(draft.thumbnail_url));
         obj.insert("context_name".into(), json!(draft.context_name));
@@ -351,6 +358,20 @@ mod tests {
             context_name: None,
             is_video: false,
         }
+    }
+
+    #[test]
+    fn retries_keep_uuid_and_strip_private_metadata() {
+        let mut d = sample_draft();
+        for id in ["", "   ", "LA12345678", "FEmusic_library_privately_owned_release_detail", "UCshort"] {
+            d.artist_id = Some(id.into());
+            d.album_id = Some(id.into());
+            let retry: ListenEventDraft = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
+            let row = listen_event_row("u", &retry, true);
+            assert_eq!(row["id"], d.id);
+            assert!(row["artist_id"].is_null() && row["album_id"].is_null());
+        }
+        assert_eq!(public_id(Some(" MPREb_x "), false), Some("MPREb_x"));
     }
 
     #[test]

@@ -127,8 +127,8 @@ pub struct Query {
     pub exclude_videos: bool,
 }
 
-pub fn bounds_params() -> Value {
-    json!({})
+pub fn bounds_params(device: DeviceFilter, exclude: bool) -> Value {
+    json!({"p_device_label":canonical_label(device),"p_exclude_videos":exclude})
 }
 
 /// Local civil window: `p_from` inclusive, `p_to` exclusive, `p_tz` an IANA name.
@@ -139,8 +139,9 @@ pub struct Dates<'a> {
     pub tz: &'a str,
 }
 
-pub fn summary_params(dates: Dates<'_>, exclude_videos: bool) -> Value {
+pub fn summary_params(dates: Dates<'_>, exclude_videos: bool, device: DeviceFilter) -> Value {
     json!({
+        "p_device_label": canonical_label(device),
         "p_from": dates.from,
         "p_to": dates.to,
         "p_tz": dates.tz,
@@ -246,15 +247,16 @@ pub fn missing_device_rpc(body: &str) -> bool {
 }
 
 pub fn share(summary: &Summary) -> DeviceShare {
+    let global = summary.by_device.iter().map(|(_, ms)| *ms).sum();
     DeviceShare {
-        phone_pct: percent(bucket_ms(summary, DeviceFilter::Phone), summary.total_ms),
-        laptop_pct: percent(bucket_ms(summary, DeviceFilter::Laptop), summary.total_ms),
-        tv_pct: percent(tv_ms(summary), summary.total_ms),
+        phone_pct: percent(bucket_ms(summary, DeviceFilter::Phone), global),
+        laptop_pct: percent(bucket_ms(summary, DeviceFilter::Laptop), global),
+        tv_pct: percent(tv_ms(summary), global),
     }
 }
 
 pub fn minutes(ms: i64) -> i64 {
-    if ms <= 0 { 0 } else { (ms + 30_000) / 60_000 }
+    if ms <= 0 { 0 } else { (ms / 60_000).max(1) }
 }
 
 /// Keep rows that have time on `filter`, ranked by that time. `All` keeps the RPC order.
@@ -381,9 +383,10 @@ mod tests {
 
     #[test]
     fn rpc_bodies_use_the_android_parameter_names() {
-        assert_eq!(bounds_params(), json!({}));
+        assert_eq!(bounds_params(DeviceFilter::Phone, true), json!({"p_device_label":"phone","p_exclude_videos":true}));
         let dates = Dates { from: "2026-12-01", to: "2027-01-01", tz: "America/Managua" };
-        let summary = summary_params(dates, false);
+        let summary = summary_params(dates, false, DeviceFilter::Laptop);
+        assert_eq!(summary["p_device_label"], "desktop");
         assert_eq!(summary["p_from"], "2026-12-01");
         assert_eq!(summary["p_to"], "2027-01-01");
         assert_eq!(summary["p_tz"], "America/Managua");
@@ -421,6 +424,8 @@ mod tests {
         assert_eq!(summary.total_ms, 3_600_000);
         assert_eq!(summary.unique_songs, 4);
         assert_eq!(minutes(summary.total_ms), 60);
+        assert_eq!(minutes(119_999), 1);
+        assert_eq!(share(&Summary { total_ms: 900_000, ..summary.clone() }).laptop_pct, 25);
         let share = share(&summary);
         assert_eq!(share.phone_pct, 67);
         assert_eq!(share.laptop_pct, 25);

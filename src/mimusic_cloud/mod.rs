@@ -7,6 +7,7 @@ mod auth;
 mod client;
 mod context;
 mod listen_play;
+pub(crate) use client::public_id;
 mod outbox;
 mod realtime;
 mod recaps;
@@ -341,8 +342,8 @@ impl Cloud {
             to: &to,
             tz: &tz,
         };
-        let bounds_body = crate::stats::bounds_params();
-        let summary_body = crate::stats::summary_params(dates, exclude);
+        let bounds_body = crate::stats::bounds_params(query.device, exclude);
+        let summary_body = crate::stats::summary_params(dates, exclude, query.device);
         let (bounds_text, summary_text) = tokio::join!(
             self.rpc_text("stats_bounds", &bounds_body),
             self.rpc_text("stats_summary", &summary_body),
@@ -381,8 +382,8 @@ impl Cloud {
             DeviceFilter, FALLBACK_LIMIT, TOP_LIMIT, canonical_label, filter_top, missing_device_rpc, parse_top, top_by_device_params,
             top_params,
         };
-        if let Some(label) = canonical_label(device) {
-            let body = top_by_device_params(kind, dates, TOP_LIMIT, 0, exclude, Some(label));
+        {
+            let body = top_by_device_params(kind, dates, TOP_LIMIT, 0, exclude, canonical_label(device));
             match self.rpc_text("stats_top_by_device", &body).await {
                 Ok(text) => return parse_top(&text).map_err(|e| anyhow::anyhow!(e)),
                 Err(e) if missing_device_rpc(&e.to_string()) => {

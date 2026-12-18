@@ -92,7 +92,7 @@ impl App {
         self.stats.state = match outcome {
             Err(StatsLoadError::SignedOut) => View::SignedOut,
             Err(StatsLoadError::Failed(message)) => View::Error(message),
-            Ok(loaded) if is_empty(&loaded.summary) => View::Empty { account: loaded.account_empty },
+            Ok(loaded) if is_empty(&loaded.summary) && loaded.summary.by_device.is_empty() => View::Empty { account: loaded.account_empty },
             Ok(loaded) => View::Ready(loaded),
         };
     }
@@ -200,7 +200,8 @@ fn body(app: &mut App, ui: &mut Ui, loaded: &Loaded) {
     let mins = minutes(loaded.summary.total_ms).to_string();
     let songs = loaded.summary.unique_songs.to_string();
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(crate::tr!("stats-minutes", n = mins.as_str())).font(theme::bold(28.0)).color(theme::text()));
+        ui.label(RichText::new(crate::tr!("stats-minutes", n = mins.as_str())).font(theme::bold(28.0)).color(theme::text()))
+            .on_hover_text(format!("{} ms", loaded.summary.total_ms));
         ui.add_space(18.0);
         ui.label(RichText::new(crate::tr!("stats-unique-songs", n = songs.as_str())).font(theme::semibold(16.0)).color(theme::text_dim()));
     });

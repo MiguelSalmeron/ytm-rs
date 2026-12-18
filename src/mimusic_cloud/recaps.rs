@@ -16,10 +16,10 @@ impl Cloud {
             return Err(StatsLoadError::SignedOut);
         }
         let (tz, today) = stats::local_today();
-        let text = self.rpc_text("stats_bounds", &stats::bounds_params()).await.map_err(failure)?;
+        let text = self.rpc_text("stats_bounds", &stats::bounds_params(DeviceFilter::All, false)).await.map_err(failure)?;
         let bounds = stats::parse_bounds(&text).map_err(StatsLoadError::Failed)?;
         for window in closed(today, &tz, &bounds) {
-            let body = stats::summary_params(window.dates(), false);
+            let body = stats::summary_params(window.dates(), false, DeviceFilter::All);
             let text = self.rpc_text("stats_summary", &body).await.map_err(failure)?;
             let summary = stats::parse_summary(&text).map_err(StatsLoadError::Failed)?;
             if !publish(window.eligible(&summary).then_some(Entry { window, summary })) {

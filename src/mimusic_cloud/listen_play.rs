@@ -21,6 +21,7 @@ const MAX_TICK_DELTA_MS: i64 = 2_000;
 pub struct ListenPlayAccumulator {
     generation: u64,
     accumulated_ms: i64,
+    remainder_ns: u32,
     /// Crossed [LISTEN_THRESHOLD_MS]; ready to flush on end-of-track / shutdown.
     eligible: bool,
     /// Already taken for upload (or outbox) for this generation.
@@ -57,33 +58,35 @@ impl ListenPlayAccumulator {
 
         let active = playing && !buffering;
         if !active {
+            self.credit(mono_now);
             // Do not credit the paused/buffering gap when playback resumes.
             self.last_tick = None;
             return;
         }
 
-        let delta_ms = match self.last_tick {
-            Some(prev) => {
-                let ms = mono_now.saturating_duration_since(prev).as_millis() as i64;
-                // Suspend / long freeze: ignore the jump entirely (do not add capped time).
-                if ms > MAX_TICK_DELTA_MS {
-                    0
-                } else {
-                    ms.max(0)
-                }
-            }
-            None => 0,
-        };
+        self.credit(mono_now);
         self.last_tick = Some(mono_now);
 
         if self.listen_started_at_ms.is_none() {
             self.listen_started_at_ms = Some(wall_now_ms);
         }
 
-        if self.consumed {
+    }
+
+    pub fn finish(&mut self, now: Instant) -> Option<(i32, i64)> {
+        self.credit(now);
+        self.take_eligible()
+    }
+
+    fn credit(&mut self, now: Instant) {
+        let Some(prev) = self.last_tick.take() else { return };
+        let elapsed = now.saturating_duration_since(prev);
+        if self.consumed || elapsed.as_millis() > MAX_TICK_DELTA_MS as u128 {
             return;
         }
-
+        let ns = elapsed.as_nanos() + self.remainder_ns as u128;
+        self.remainder_ns = (ns % 1_000_000) as u32;
+        let delta_ms = (ns / 1_000_000) as i64;
         self.accumulated_ms = self.accumulated_ms.saturating_add(delta_ms);
         if self.accumulated_ms >= LISTEN_THRESHOLD_MS {
             self.eligible = true;
@@ -99,7 +102,7 @@ impl ListenPlayAccumulator {
         }
         self.consumed = true;
         let listened_at = self.listen_started_at_ms.unwrap_or(0);
-        Some((self.accumulated_ms as i32, listened_at))
+        Some((self.accumulated_ms.min(i32::MAX as i64) as i32, listened_at))
     }
 
     /// Whether a listen is waiting to be flushed for the current generation.
@@ -313,5 +316,18 @@ mod tests {
         play_for(&mut a, 5, base, 0, 60_000, 40);
         assert!(a.take_eligible().is_none());
         assert!(a.consumed());
+    }
+
+    #[test]
+    fn exit_after_pause_keeps_submillisecond_ticks_and_tail() {
+        let base = t0();
+        let mut a = ListenPlayAccumulator::default();
+        play_for(&mut a, 1, base, 0, 0, 31);
+        a.tick(1, false, false, at(base, 31_300), 31_300);
+        a.tick(1, true, false, at(base, 40_000), 40_000);
+        let end = at(base, 40_000);
+        a.tick(1, true, false, end + std::time::Duration::from_micros(500), 40_000);
+        assert_eq!(a.finish(end + std::time::Duration::from_micros(100_500)), Some((31_400, 0)));
+        assert_eq!(a.finish(end), None);
     }
 }
