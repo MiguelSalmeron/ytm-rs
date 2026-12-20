@@ -519,6 +519,8 @@ pub struct App {
     mimusic_id_token: String,
     mimusic_busy: Arc<AtomicBool>,
     mimusic_msg: Option<String>,
+    /// Result of a browser Google sign-in (PKCE), written by the background task.
+    mimusic_oauth_result: Arc<std::sync::Mutex<Option<Result<(), crate::mimusic_cloud::OAuthError>>>>,
     /// Last `client_updated_at_ms` this desktop pushed to last_session.
     mimusic_last_pushed_at_ms: i64,
     /// Generation last pushed to MIMUSIC last_session.
@@ -1276,6 +1278,7 @@ impl App {
             mimusic_id_token: String::new(),
             mimusic_busy: Default::default(),
             mimusic_msg: None,
+            mimusic_oauth_result: Default::default(),
             mimusic_last_pushed_at_ms: 0,
             mimusic_session_gen: 0,
             mimusic_session_pushed_at: 0.0,

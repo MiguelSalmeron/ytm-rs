@@ -4090,6 +4090,18 @@ fn settings_app_icon(app: &mut App, ui: &mut Ui) {
     });
 }
 
+/// Localized, secret-free message for a failed browser Google sign-in.
+fn mimusic_oauth_error(e: &crate::mimusic_cloud::OAuthError) -> String {
+    use crate::mimusic_cloud::OAuthError as E;
+    match e {
+        E::PortBusy => tr!("settings-mimusic-google-port-busy").to_owned(),
+        E::Timeout => tr!("settings-mimusic-google-timeout").to_owned(),
+        E::Browser => tr!("settings-mimusic-google-browser").to_owned(),
+        E::Denied(_) => tr!("settings-mimusic-google-denied").to_owned(),
+        _ => format!("{} ({e})", tr!("settings-mimusic-google-failed")),
+    }
+}
+
 /// MIMUSIC cloud (Supabase) — separate from YouTube Music cookie sign-in.
 fn settings_mimusic_cloud(app: &mut App, ui: &mut Ui) {
     let signed = app.mimusic.as_ref().is_some_and(|c| c.signed_in());
@@ -4111,6 +4123,23 @@ fn settings_mimusic_cloud(app: &mut App, ui: &mut Ui) {
     let mut sign_in = false;
     let mut sign_out = false;
     let mut flush = false;
+    let mut google = false;
+    // Pick up the result of a browser Google sign-in started earlier.
+    let oauth_done = app.mimusic_oauth_result.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(result) = oauth_done {
+        match result {
+            Ok(()) => {
+                app.mimusic_id_token.clear();
+                app.mimusic_msg = Some(tr!("settings-mimusic-connected").to_owned());
+                app.mimusic_realtime_started = false;
+                app.mimusic_ensure_realtime();
+            }
+            Err(e) => {
+                log::warn!("mimusic google sign-in: {e}");
+                app.mimusic_msg = Some(mimusic_oauth_error(&e));
+            }
+        }
+    }
     setting_row(ui, "MIMUSIC Sync", Some(&desc), |ui| {
         if signed {
             sign_out = pill(ui, tr!("settings-disconnect"), None, false).clicked();
@@ -4133,6 +4162,12 @@ fn settings_mimusic_cloud(app: &mut App, ui: &mut Ui) {
         save = pill(ui, tr!("settings-mimusic-save"), None, false).clicked();
         if !signed {
             ui.add_space(8.0);
+            let busy = app.mimusic_busy.load(Ordering::Relaxed);
+            let ready = app.mimusic.is_some() && !busy;
+            google = pill(ui, tr!("settings-mimusic-google"), None, true).clicked() && ready;
+            ui.add_space(8.0);
+            ui.label(widgets::ui_text(tr!("settings-mimusic-id-token-fallback"), theme::regular(12.0), theme::text_dim()));
+            ui.add_space(4.0);
             let _ = super::text_field(ui, tr!("settings-mimusic-id-token"), &mut app.mimusic_id_token, false, tr!("settings-mimusic-id-token-hint"));
             ui.add_space(8.0);
             let ready = !app.mimusic_id_token.trim().is_empty() && app.mimusic.is_some();
@@ -4208,6 +4243,26 @@ fn settings_mimusic_cloud(app: &mut App, ui: &mut Ui) {
             app.mimusic_msg = Some(tr!("settings-mimusic-signing-in").to_owned());
             app.mimusic_realtime_started = false;
             app.mimusic_ensure_realtime();
+    }
+    if google
+        && !signed
+        && let Some(cloud) = app.mimusic.clone()
+        && !app.mimusic_busy.swap(true, Ordering::Relaxed)
+    {
+        let busy = app.mimusic_busy.clone();
+        let result = app.mimusic_oauth_result.clone();
+        let backend = app.backend.clone();
+        app.backend.spawn(async move {
+            let outcome = cloud.complete_google_oauth().await;
+            if outcome.is_ok() {
+                let _ = cloud.flush().await;
+                let _ = cloud.pull_presence().await;
+            }
+            *result.lock().unwrap_or_else(|e| e.into_inner()) = Some(outcome);
+            busy.store(false, Ordering::Relaxed);
+            backend.wake();
+        });
+        app.mimusic_msg = Some(tr!("settings-mimusic-google-waiting").to_owned());
     }
     if flush {
         let Some(cloud) = app.mimusic.clone().filter(|c| c.signed_in()) else { return };

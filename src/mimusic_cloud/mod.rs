@@ -7,12 +7,14 @@ mod auth;
 mod client;
 mod context;
 mod listen_play;
+mod oauth_pkce;
 pub(crate) use client::public_id;
 mod outbox;
 mod realtime;
 mod recaps;
 
 pub use auth::{AuthTokens, Config, sign_in_with_id_token, sign_out};
+pub use oauth_pkce::OAuthError;
 pub use client::{
     DevicePresence, LastSession, ListenEventDraft, PresenceDraft, fetch_device_presence, fetch_last_session, insert_listen_event, post_rpc,
     request_pause, upsert_device_presence, upsert_last_session,
@@ -161,6 +163,48 @@ impl Cloud {
             return Err(e.into());
         }
         auth::store_tokens(&self.data_dir, &tokens)?;
+        *guard = Some(tokens);
+        Ok(())
+    }
+
+    /// Browser Google sign-in through Supabase OAuth PKCE (S256), with the temporary
+    /// loopback callback on http://localhost:3000/callback. Stores the session in the
+    /// same vault as the manual ID-token sign-in.
+    pub async fn complete_google_oauth(&self) -> Result<(), OAuthError> {
+        self.complete_google_oauth_with(
+            oauth_pkce::CALLBACK_PORT,
+            oauth_pkce::CALLBACK_URL,
+            oauth_pkce::CALLBACK_TIMEOUT,
+            oauth_pkce::open_browser,
+        )
+        .await
+    }
+
+    pub(crate) async fn complete_google_oauth_with<F>(
+        &self,
+        port: u16,
+        redirect_to: &str,
+        limit: std::time::Duration,
+        open: F,
+    ) -> Result<(), OAuthError>
+    where
+        F: FnOnce(&str) -> Result<(), OAuthError>,
+    {
+        if self.signed_in() {
+            return Err(OAuthError::Network("already signed in".into()));
+        }
+        let tokens = oauth_pkce::browser_sign_in(&self.http, &self.config, port, redirect_to, limit, open).await?;
+        let mut guard = self.tokens.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.is_some() {
+            return Err(OAuthError::Network("already signed in".into()));
+        }
+        if let Err(e) = std::fs::remove_file(self.data_dir.join(outbox::FILE))
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            return Err(OAuthError::Network(format!("couldn't reset the sync outbox: {}", e.kind())));
+        }
+        auth::store_tokens(&self.data_dir, &tokens)
+            .map_err(|_| OAuthError::Network("couldn't save the session".into()))?;
         *guard = Some(tokens);
         Ok(())
     }

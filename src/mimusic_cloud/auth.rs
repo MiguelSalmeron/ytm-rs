@@ -22,7 +22,7 @@ pub struct AuthTokens {
 }
 
 #[derive(Debug, Deserialize)]
-struct TokenResponse {
+pub(super) struct TokenResponse {
     access_token: String,
     refresh_token: Option<String>,
     expires_in: Option<i64>,
@@ -87,7 +87,7 @@ pub async fn refresh_token(
     Ok(to_tokens(parsed, Some(refresh.to_owned())))
 }
 
-fn to_tokens(parsed: TokenResponse, prev_refresh: Option<String>) -> AuthTokens {
+pub(super) fn to_tokens(parsed: TokenResponse, prev_refresh: Option<String>) -> AuthTokens {
     let expires_at = parsed.expires_in.map(|s| {
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

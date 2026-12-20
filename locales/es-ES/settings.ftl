@@ -616,3 +616,11 @@ settings-downloads-and-counting = { $count ->
    *[other] { $shown } descargas y contando
 }
 settings-counting-downloads = Contando descargas…
+settings-mimusic-google = Iniciar sesión con Google
+settings-mimusic-google-waiting = Esperando el inicio de sesión con Google en el navegador (hasta 3 minutos)…
+settings-mimusic-google-port-busy = El puerto 3000 está ocupado. Cerrá el programa que lo usa e intentá de nuevo.
+settings-mimusic-google-timeout = Se agotó el tiempo (180 segundos) para iniciar sesión con Google. Intentá de nuevo.
+settings-mimusic-google-browser = No se pudo abrir el navegador del sistema.
+settings-mimusic-google-denied = El inicio de sesión con Google se canceló o fue rechazado.
+settings-mimusic-google-failed = No se pudo completar el inicio de sesión con Google
+settings-mimusic-id-token-fallback = O pegá un Google ID token manualmente (respaldo):
